@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>art preview</title>
+<style>
+body{background:#08080b;color:#ccc;font:13px monospace;margin:12px}
+canvas{image-rendering:pixelated;border:1px solid #333;display:block}
+.row{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:18px;align-items:flex-start}
+.it{display:flex;flex-direction:column;gap:4px}
+h2{font-size:15px;color:#e8a33c;margin:18px 0 8px}
+</style></head><body>
+<div>用法：?only=wh,title 只看指定场景；?faces / ?map 只看头像 / 地图</div>
+<div id="out"></div>
+<script src="../js/data.js"></script>
+<script src="../js/art.js"></script>
+<script src="../js/art_wh.js"></script>
+<script src="../js/art_city.js"></script>
+<script src="../js/art_rooms.js"></script>
+<script src="../js/art_faces_map.js"></script>
+<script>
+const q = new URLSearchParams(location.search), only = q.get('only') ? q.get('only').split(',') : null;
+const out = document.getElementById('out');
+const SPECS = [
+  {n:'title',tod:'night'},
+  {n:'wh',tod:'dawn'},{n:'wh',tod:'day',crowd:2,tanks:2},{n:'wh',tod:'dusk',crowd:3,barricade:1,tanks:1},
+  {n:'wh',tod:'night',crowd:2,fires:1,tanks:1,barricade:1,search:1,rain:1},
+  {n:'wh',tod:'day',crowd:4,flags:1,tanks:1,barricade:1},
+  {n:'wh',tod:'dawn',crowd:4,flags:1,flag:'tri',tanks:1},
+  {n:'wh',tod:'night',crowd:0,tanks:3,flag:'ussr',smoke:1},
+  {n:'tank',tod:'day'},{n:'tank',tod:'day',defect:1},
+  {n:'street',tod:'day'},{n:'street',tod:'dawn',leaving:1},
+  {n:'kremlin',tod:'night'},{n:'kremlin',tod:'day'},
+  {n:'lubyanka',tod:'night'},{n:'lubyanka',tod:'night',crane:1},
+  {n:'leningrad',tod:'day'},{n:'leningrad',tod:'day',empty:1},
+  {n:'tunnel',tod:'night'},
+  {n:'tv',tod:'dawn'},{n:'tv',tod:'night',news:1},
+  {n:'press',tod:'dusk'},{n:'phone',tod:'night'},{n:'radio',tod:'day'},{n:'mod',tod:'day'},
+  {n:'dacha',tod:'dawn'},{n:'foros',tod:'day'},{n:'foros',tod:'dusk'},
+];
+function sec(t){ const h=document.createElement('h2'); h.textContent=t; out.appendChild(h); const r=document.createElement('div'); r.className='row'; out.appendChild(r); return r; }
+function cv(w,h,k){ const c=document.createElement('canvas'); c.width=w; c.height=h; c.style.width=w*k+'px'; c.style.height=h*k+'px'; return c; }
+function item(row, label, c){ const d=document.createElement('div'); d.className='it'; d.textContent=label; d.appendChild(c); row.appendChild(d); }
+const showFaces = q.has('faces') || (!only && !q.has('map'));
+const showMap = q.has('map') || (!only && !q.has('faces'));
+if (!q.has('faces') && !q.has('map')) {
+  const row = sec('场景（已注册：' + Art.scenes().join(', ') + '）');
+  SPECS.filter(s => !only || only.includes(s.n)).forEach(s => {
+    const a = cv(320,180,2); item(row, JSON.stringify(s) + ' 320×180', a); Art.mount(a, s);
+    const b = cv(160,180,2); item(row, '160×180', b); Art.mount(b, s);
+  });
+}
+if (showFaces) {
+  const row = sec('头像');
+  Object.entries(D.PEOPLE).forEach(([k,p]) => { const c = cv(24,24,3); item(row, k, c); Art.face(c, p.face); });
+}
+if (showMap) {
+  const row = sec('地图 420×260 ×2');
+  const c = cv(420,260,2); item(row, 'map', c); Art.map(c);
+  const g = c.getContext('2d'); g.fillStyle = '#ff0';
+  (D.LOCS||[]).filter(l=>!l.inset).forEach(l => g.fillRect(l.x-1,l.y-1,3,3));
+}
+</script></body></html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>audio test</title>
+<style>body{background:#111;color:#ccc;font-family:monospace;padding:16px}button{margin:4px;padding:8px 12px;background:#222;color:#eee;border:1px solid #555;cursor:pointer}</style>
+</head><body>
+<h3>Snd test</h3>
+<div><button id="tg"></button></div>
+<h4>SFX</h4><div id="sfx"></div>
+<h4>Music</h4><div id="mus"></div>
+<script src="../js/audio.js"></script>
+<script>
+var tg = document.getElementById('tg');
+function lab(){ tg.textContent = 'Sound: ' + (Snd.on ? 'ON' : 'OFF') + ' (click to toggle)'; }
+tg.onclick = function(){ Snd.toggle(); lab(); };
+lab();
+['click','hover','select','tick','page','good','bad','endTurn','alarm'].forEach(function(n){
+  var b = document.createElement('button'); b.textContent = n;
+  b.onclick = function(){ Snd.unlock(); Snd[n](); };
+  document.getElementById('sfx').appendChild(b);
+});
+['title','game','tense','win','lose'].forEach(function(n){
+  var b = document.createElement('button'); b.textContent = n;
+  b.onclick = function(){ Snd.unlock(); Snd.music(n); };
+  document.getElementById('mus').appendChild(b);
+});
+var s = document.createElement('button'); s.textContent = 'stopMusic';
+s.onclick = function(){ Snd.stopMusic(); };
+document.getElementById('mus').appendChild(s);
+</script>
+</body></html>

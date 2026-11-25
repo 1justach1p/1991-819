@@ -1,0 +1,917 @@
+/* 1991 · 八一九 —— 白宫系列场景
+   wh    : 白宫（俄罗斯联邦最高苏维埃大楼）正立面。选项 crowd 0-4 / flags / tanks 0-3 / barricade / fires 0-2 / search / rain / smoke / flag
+   title : 标题背景（夜、雨、探照灯、篝火、街垒、人群、左下大坦克）
+   tank  : 110 号坦克上的讲话（中午）；defect → 倒戈的坦克排成一列，天线上插三色旗 */
+(function () {
+'use strict';
+if (!window.Art) return;
+const AH = Art.H;
+const { R, P, rng, mix, shade, grad, bayer, SKY, GROUND, line, poly, fillEllipse, flag, digits } = AH;
+
+/* ---------------- 布局缓存：base 记录动画元素，anim 读取 ---------------- */
+const LAY = new Map();
+const lkey = (w, h, o) => w + 'x' + h + '|' + JSON.stringify(o);
+function newLay(w, h, o) {
+  const L = { w, h, yH: 0, flags: [], fires: [], flick: [], burn: [], smoke: [], beams: [], top: null, pole: null, flash: null, rain: 0 };
+  if (LAY.size > 64) LAY.delete(LAY.keys().next().value);
+  LAY.set(lkey(w, h, o), L);
+  return L;
+}
+function getLay(def, w, h, o) {
+  let L = LAY.get(lkey(w, h, o));
+  if (!L) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    try { def.base(cv.getContext('2d'), w, h, o, AH); } catch (e) { /* ignore */ }
+    L = LAY.get(lkey(w, h, o));
+  }
+  return L;
+}
+
+/* ---------------- 调色 ---------------- */
+const TODS = { dawn: 1, day: 1, dusk: 1, night: 1 };
+const todOf = o => (TODS[o.tod] ? o.tod : 'day');
+const FDIM = { day: 1, dawn: 0.86, dusk: 0.74, night: 0.55 };
+const LIT = ['#f2c060', '#e8b050', '#f8d890', '#d89840'];
+const PAL = {
+  day:   { wall: '#b0aea6', lt: '#c6c4bc', dk: '#8a8882', side: '#94928b', win: '#3a4048', win2: '#56606a', mull: '#9c9a92', plinth: '#6c6862', pLit: 0 },
+  dawn:  { wall: '#9e8c8a', lt: '#b8a29c', dk: '#76666a', side: '#62525c', win: '#2a2530', win2: '#40364a', mull: '#8a7a7a', plinth: '#4c4046', pLit: 0.09 },
+  dusk:  { wall: '#786460', lt: '#8c746e', dk: '#584848', side: '#44363c', win: '#1c161c', win2: '#2c2028', mull: '#66524e', plinth: '#382c2e', pLit: 0.36 },
+  night: { wall: '#2a2e3a', lt: '#363a48', dk: '#1e212b', side: '#171922', win: '#0b0d14', win2: '#12151e', mull: '#22252f', plinth: '#14161d', pLit: 0.5 },
+};
+function tint(col, tod) {
+  switch (tod) {
+    case 'dawn': return mix(shade(col, 0.78), '#40304a', 0.16);
+    case 'dusk': return mix(shade(col, 0.6), '#301820', 0.2);
+    case 'night': return mix(shade(col, 0.34), '#080a16', 0.28);
+    default: return col;
+  }
+}
+const pick = (r, a) => a[Math.floor(r() * a.length)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const CLOTH = ['#3a3d48', '#4a3c36', '#2f3a4c', '#55483c', '#3c3c3c', '#4a2e2e', '#5c5a50', '#2c3a34', '#6a5a48', '#40404a', '#585c66', '#6a4a3a'];
+const SKIN = ['#b08a70', '#a07e66', '#c09a7e', '#94725c'];
+const HAIR = ['#2a2220', '#3a2c22', '#5a5048', '#1e1a18', '#6a5e52', '#8a8478'];
+const LEGS = ['#2a2a30', '#30343e', '#3a3630', '#26282c'];
+const FPC = {};
+function folkPal(tod) {
+  if (FPC[tod]) return FPC[tod];
+  const t = a => a.map(c => tod === 'night' ? mix(shade(c, 0.5), '#0c1022', 0.25) : tint(c, tod));
+  return (FPC[tod] = { cloth: t(CLOTH), skin: t(SKIN), hair: t(HAIR), legs: t(LEGS), pole: tint('#7a7a74', tod), umb: t(['#1c2438', '#3a1c1c', '#1c2e1c', '#2a2a2e', '#141418']) });
+}
+
+/* ---------------- 小工具 ---------------- */
+/* 光晕：三层半透明椭圆（边缘清晰的色阶） */
+function glow(c, cx, cy, rx, ry, col, a) {
+  c.globalAlpha = a;
+  fillEllipse(c, Math.round(cx), Math.round(cy), rx, ry, col);
+  fillEllipse(c, Math.round(cx), Math.round(cy), rx * 0.66, ry * 0.66, col);
+  fillEllipse(c, Math.round(cx), Math.round(cy), rx * 0.36, ry * 0.36, col);
+  c.globalAlpha = 1;
+}
+/* 旗帜（与 Art.H.flag 同形，但可整体调暗，夜里不会过亮） */
+const FLAGC = {};
+function flagCols(kind, dim) {
+  const key = kind + dim;
+  if (FLAGC[key]) return FLAGC[key];
+  const base = kind === 'tri' ? ['#e8e8e8', '#2a52b0', '#c0302a'] : ['#3a6ad0', '#c0302a', '#e8c040'];
+  const A = base.map(c => shade(c, dim));
+  return (FLAGC[key] = [A, A.map(c => shade(c, 0.8))]);
+}
+function flagD(c, x, y, kind, t, fw, fh, dim) {
+  const cs = flagCols(kind, dim || 1), hs = Math.max(1, Math.round(fw / 8));
+  x = Math.round(x); y = Math.round(y);
+  for (let i = 0; i < fw; i++) {
+    const dy = t == null ? 0 : Math.round(Math.sin(t * 5 - i * 0.8) * (i / fw) * 1.3);
+    for (let j = 0; j < fh; j++) {
+      let k;
+      if (kind === 'tri') k = j < fh / 3 ? 0 : j < fh * 2 / 3 ? 1 : 2;
+      else k = kind === 'rsfsr' && i < hs ? 0 : 1;
+      if (kind !== 'tri' && i === hs + 1 && j === 1) k = 2;
+      c.fillStyle = cs[t != null && ((i + j + Math.floor(t * 3)) % 7 === 0) ? 1 : 0][k];
+      c.fillRect(x + i, y + j + dy, 1, 1);
+    }
+  }
+}
+/* 火光照亮：返回 0..1 */
+function fireLight(lights, x, y) {
+  let b = 0;
+  for (const f of lights) { const d = Math.hypot(x - f.x, (y - f.y) * 1.8) / (f.sz * 8); if (d < 1) b = Math.max(b, 1 - d); }
+  return b;
+}
+function spruce(c, x, y, hh, col, lt) {
+  for (let i = 0; i < hh; i++) {
+    const half = Math.floor((i + 1) * 0.42);
+    R(c, x - half, y - hh + i, half * 2 + 1, 1, col);
+    if (half > 0 && i % 2) P(c, x - half, y - hh + i, lt);
+  }
+  P(c, x, y - hh - 1, col);
+}
+
+/* ---------------- 天空、远景 ---------------- */
+function drawSky(c, w, yH, tod, seed, o) {
+  grad(c, 0, 0, w, yH, SKY[tod] || SKY.day);
+  const r = rng(seed);
+  if (tod === 'night' && !o.overcast) for (let i = 0; i < w * yH / 320; i++) P(c, r() * w, r() * yH * 0.65, r() < 0.15 ? '#7a7f98' : '#262a3c');
+  // 云：上亮下暗，中心实、边缘抖动
+  const cc = { day: ['#8e9398', '#6a7078'], dawn: ['#c08470', '#5a4256'], dusk: ['#a85a36', '#4a2428'], night: ['#141828', '#0e101c'] }[tod];
+  const n = o.clouds == null ? 4 : o.clouds;
+  for (let i = 0; i < n; i++) {
+    const cx = r() * w, cy = 4 + r() * yH * (o.cloudLow ? 0.7 : 0.45), len = 40 + r() * w * 0.45, th = (tod === 'night' ? 3.5 : 2) + r() * 3.5, f = tod === 'night' ? 0.5 + r() * 0.4 : 0.9 + r() * 0.8;
+    for (let dy = -Math.ceil(th); dy <= Math.ceil(th); dy++) {
+      const v = dy / th, half = len / 2 * Math.sqrt(Math.max(0, 1 - v * v)), y = Math.round(cy + dy);
+      if (half < 1 || y < 0 || y >= yH) continue;
+      c.fillStyle = dy < 0 ? cc[0] : cc[1];
+      for (let x = Math.max(0, Math.round(cx - half)); x <= Math.min(w - 1, Math.round(cx + half)); x++) {
+        const u = (x - cx) / half, e = (1 - u * u) * (1 - v * v);
+        if (bayer(x, y) < f * e) c.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+}
+/* 斯大林式高楼（乌克兰饭店式）：cx 中心，yb 底，s 缩放（s=1 约 88px 高） */
+function stalin(c, cx, yb, s, col, tod, r, lp) {
+  const dk = shade(col, 0.8), lt = shade(col, 1.12);
+  const B = (x0, y0, x1, y1, cl) => {
+    const X0 = Math.round(cx + x0 * s), X1 = Math.max(X0 + 1, Math.round(cx + x1 * s)), Y0 = Math.round(yb - y1 * s), Y1 = Math.max(Y0 + 1, Math.round(yb - y0 * s));
+    R(c, X0, Y0, X1 - X0, Y1 - Y0, cl); return [X0, Y0, X1 - X0, Y1 - Y0];
+  };
+  const blocks = [[-31, 0, -13, 24], [13, 0, 31, 24], [-31, 24, -27, 29], [27, 24, 31, 29], [-20, 24, -17, 27], [17, 24, 20, 27],
+    [-13, 0, 13, 44], [-14, 44, 14, 46], [-9, 46, 9, 56], [-10, 56, 10, 57.5], [-6, 57.5, 6, 64], [-6.6, 64, 6.6, 65], [-4, 65, 4, 70], [-2.2, 70, 2.2, 73]];
+  const pins = [[-30, 29, -28.5, 33], [28.5, 29, 30, 33], [-14, 46, -12.6, 50], [12.6, 46, 14, 50], [-10, 57.5, -8.8, 61], [8.8, 57.5, 10, 61], [-6.6, 65, -5.6, 67.5], [5.6, 65, 6.6, 67.5]];
+  blocks.forEach(b => { B(b[0], b[1], b[2], b[3], col); if (b[2] - b[0] > 3) B(b[0] + (b[2] - b[0]) * 0.62, b[1], b[2], b[3], dk); B(b[0], b[3] - 0.01, b[2], b[3], lt); });
+  pins.forEach(b => B(b[0], b[1], b[2], b[3], col));
+  B(-0.5, 73, 0.5, 88, col);
+  const ty = Math.round(yb - 88 * s);
+  P(c, Math.round(cx), ty - 1, tod === 'night' || tod === 'dusk' ? '#8a3028' : lt);
+  // windows
+  const win = (x0, y0, x1, y1) => {
+    const X0 = Math.round(cx + x0 * s), X1 = Math.round(cx + x1 * s), Y0 = Math.round(yb - y1 * s), Y1 = Math.round(yb - y0 * s);
+    for (let y = Y0 + 2; y < Y1 - 1; y += 3) for (let x = X0 + 1; x < X1 - 1; x += 2) {
+      const v = r();
+      if (v < lp) P(c, x, y, v < lp * 0.5 ? '#a8803c' : '#7a5c30');
+      else if (tod === 'day' && v < 0.5) P(c, x, y, shade(col, 0.86));
+    }
+  };
+  win(-31, 0, -13, 24); win(13, 0, 31, 24); win(-13, 0, 13, 44); win(-9, 46, 9, 56); win(-6, 57.5, 6, 64);
+}
+/* 经互会大楼（“打开的书”） */
+function comecon(c, cx, yb, s, col, tod, r, lp) {
+  const hh = Math.round(66 * s), ww = Math.round(30 * s), x0 = Math.round(cx - ww / 2), half = ww >> 1;
+  R(c, Math.round(cx - 24 * s), yb - Math.round(9 * s), Math.round(48 * s), Math.round(9 * s), col);
+  R(c, x0, yb - hh, half, hh, shade(col, 1.06));
+  R(c, x0 + half, yb - hh + 1, ww - half, hh - 1, shade(col, 0.84));
+  for (let y = yb - hh + 3; y < yb - 2; y += 3) {
+    R(c, x0 + 1, y, ww - 2, 1, shade(col, 0.74));
+    for (let x = x0 + 1; x < x0 + ww - 1; x += 2) if (r() < lp) P(c, x, y, '#9a7838');
+  }
+  R(c, x0 + half, yb - hh - 1, 1, hh + 1, shade(col, 0.62));
+}
+function skyline(c, w, yH, tod, seed, o) {
+  const S = SKY[tod] || SKY.day, r = rng(seed);
+  const far = mix(S[1], S[S.length - 1], 0.42), near = mix(S[0], S[1], 0.75), mid = mix(far, near, 0.45);
+  const lp = { day: 0, dawn: 0.03, dusk: 0.06, night: 0.08 }[tod] * (o.lit == null ? 1 : o.lit);
+  const dots = (x0, y0, ww, hh, col) => {
+    for (let y = y0 + 2; y < y0 + hh - 1; y += 3) for (let x = x0 + 1; x < x0 + ww - 1; x += 2) {
+      const v = r();
+      if (v < lp) P(c, x, y, v < lp * 0.5 ? '#a8803c' : '#6a5030');
+      else if (tod === 'day' && v < 0.3) P(c, x, y, shade(col, 0.9));
+    }
+  };
+  for (let x = -4; x < w;) {
+    const bw = 6 + Math.floor(r() * 16), bh = 4 + Math.floor(r() * 13 * (o.k || 1));
+    R(c, x, yH - bh, bw, bh, far); if (r() < 0.3) R(c, x + 2, yH - bh - 3, 1, 3, far);
+    dots(x, yH - bh, bw, bh, far); x += bw + Math.floor(r() * 4) - 1;
+  }
+  if (o.hiX != null) stalin(c, o.hiX, yH, o.hiS, mid, tod, r, lp * 1.3);
+  if (o.cmX != null) comecon(c, o.cmX, yH, o.cmS, mid, tod, r, lp * 1.3);
+  for (let x = -4; x < w;) {
+    const bw = 8 + Math.floor(r() * 20), bh = 3 + Math.floor(r() * 8);
+    R(c, x, yH - bh, bw, bh, near); dots(x, yH - bh, bw, bh, near); x += bw + Math.floor(r() * 12);
+  }
+  const tr = shade(near, 0.85);
+  for (let x = 0; x < w; x += 2) { const th = 1 + Math.floor(r() * 3); R(c, x, yH - th, 2, th, tr); }
+}
+function ground(c, w, h, yG, tod, wet) {
+  const G = GROUND[tod] || GROUND.day, S = SKY[tod] || SKY.day;
+  const top = wet ? mix(shade(G, 0.85), S[S.length - 1], 0.22) : mix(G, S[S.length - 1], 0.16);
+  const bot = shade(G, wet ? 0.6 : 0.78);
+  grad(c, 0, yG, w, h - yG, [top, G, bot]);
+  let y = yG + 3, d = 3;
+  const lc = shade(G, wet ? 1.3 : 1.14);
+  c.fillStyle = lc;
+  while (y < h) { for (let x = 0; x < w; x++) if (bayer(x, y) < 0.4) c.fillRect(x, y, 1, 1); d += 1.7; y = Math.round(y + d); }
+}
+/* 天空遮罩：每列第一个非天空像素 */
+function topMask(c, sky0, w, yH) {
+  const now = c.getImageData(0, 0, w, yH).data, s = sky0.data, top = new Int16Array(w).fill(yH);
+  for (let x = 0; x < w; x++) for (let y = 0; y < yH; y++) {
+    const i = (y * w + x) * 4;
+    if (now[i] !== s[i] || now[i + 1] !== s[i + 1] || now[i + 2] !== s[i + 2]) { top[x] = y; break; }
+  }
+  return top;
+}
+/* 湿地面倒影 */
+function reflect(c, w, yG, rows, a) {
+  for (let i = 0; i < rows; i++) {
+    c.globalAlpha = (a || 0.3) * (1 - i / rows);
+    c.drawImage(c.canvas, 0, yG - 1 - i, w, 1, (i % 3) - 1, yG + 4 + i, w, 1);
+  }
+  c.globalAlpha = 1;
+}
+
+/* ---------------- 白宫立面 ---------------- */
+function winRow(c, x0, x1, y, wh, pitch, gw, st) {
+  const p = st.p;
+  let run = 0, on = false;
+  for (let x = x0; x + gw <= x1; x += pitch) {
+    if (run-- <= 0) { run = 1 + Math.floor(st.r() * 5); on = st.r() < st.pLit * st.f; }
+    if (on && st.r() < 0.9) {
+      const col = st.litCol();
+      R(c, x, y, gw, wh, col);
+      if (wh > 1) R(c, x, y + wh - 1, gw, 1, shade(col, 0.84));
+      if (st.flick && st.flick.length < 12 && st.r() < 0.05) st.flick.push({ x, y, w: gw, h: wh, a: p.win, b: p.win2, ph: st.r() * 20, sp: 0.2 + st.r() * 0.5 });
+    } else {
+      R(c, x, y, gw, wh, p.win);
+      if (wh > 1) R(c, x, y, gw, 1, p.win2);
+    }
+  }
+}
+function drawWH(c, cx, yG, BW, tod, o, L, seed) {
+  const p = PAL[tod], r = rng(seed);
+  cx = Math.round(cx); BW = Math.round(BW);
+  const k = BW / 205;
+  const bx0 = cx - (BW >> 1), bx1 = bx0 + BW;
+  let TW = Math.round(BW * 0.31); TW += TW & 1;
+  const tx0 = cx - TW / 2, tx1 = tx0 + TW;
+  const WW = Math.max(8, Math.round(BW * 0.115));
+  let PW = Math.round(TW * 1.36); PW += PW & 1;
+  const px0 = cx - PW / 2, px1 = px0 + PW;
+  const yP = yG - 30, yWt = yG - 36, yTw0 = yP - 2 - 60, yT = yTw0 - 7;
+  const pLit = o.pLit != null ? o.pLit : (o.smoke ? p.pLit * 0.3 : p.pLit);
+  const st = { r, pLit, f: 1, p, flick: pLit > 0 ? L.flick : null,
+    litCol: () => { const v = r(); return v < 0.55 ? LIT[0] : v < 0.8 ? LIT[1] : v < 0.92 ? LIT[3] : LIT[2]; } };
+  const pw = k < 0.8 ? 2 : 3, sd = k < 0.8 ? 3 : 4;
+
+  /* 塔楼 */
+  R(c, tx1, yT + 2, sd, yP - yT - 2, p.side);
+  R(c, tx0, yT, TW, yP - yT, p.mull);
+  for (let f = 0; f < 20; f++) {
+    const y = yTw0 + f * 3;
+    R(c, tx0, y + 2, TW, 1, p.wall);
+    R(c, tx1, y + 2, sd, 1, shade(p.side, 1.15));
+    st.f = 0.3 + r() * 1.4;
+    winRow(c, tx0 + pw + 1, tx1 - pw - 1, y, 2, 3, 2, st);
+    R(c, tx1, y, sd, 2, r() < pLit * 0.5 ? shade(LIT[1], 0.7) : shade(p.win, 0.9));
+  }
+  R(c, tx0, yP - 2, TW, 2, p.wall);
+  R(c, tx0, yT, pw, yP - yT, p.lt); R(c, tx1 - pw, yT, pw, yP - yT, p.lt); R(c, tx1 - 1, yT + 7, 1, yP - yT - 7, p.wall);
+  // 顶部女儿墙
+  R(c, tx0, yT, TW, 7, p.lt); R(c, tx0 - 1, yT, TW + 2, 1, shade(p.lt, 1.08)); R(c, tx0, yT + 6, TW, 1, p.dk);
+  for (let x = tx0 + pw + 1; x < tx1 - pw - 1; x += 3) R(c, x, yT + 2, 2, 3, p.wall);
+  R(c, tx1, yT + 1, sd, 6, shade(p.side, 1.12));
+  // 钟楼
+  let cw = Math.max(10, Math.round(TW * 0.36)); cw += cw & 1;
+  const ccx0 = cx - cw / 2, ch = 9, cy0 = yT - ch;
+  R(c, ccx0, cy0, cw, ch, p.wall); R(c, ccx0 + cw, cy0 + 1, 2, ch - 1, p.side);
+  R(c, ccx0 - 1, cy0, cw + 2, 1, p.lt); R(c, ccx0, cy0 + 1, 1, ch - 1, p.lt);
+  const face = tod === 'night' || tod === 'dusk' ? '#d8c48a' : tod === 'dawn' ? '#c0b0a6' : '#d4d2c8';
+  fillEllipse(c, cx, cy0 + 5, 2, 2, face);
+  P(c, cx, cy0 + 4, '#1a1a1a'); P(c, cx, cy0 + 5, '#1a1a1a'); P(c, cx + 1, cy0 + 5, '#1a1a1a');
+  R(c, cx - 2, cy0 - 2, 4, 2, p.wall); R(c, cx - 2, cy0 - 2, 4, 1, p.lt);
+  const poleTop = cy0 - 2 - clamp(cy0 - 5, 6, 15);
+  R(c, cx, poleTop, 1, cy0 - 2 - poleTop, tint('#a8a8a4', tod)); P(c, cx, poleTop - 1, tint('#d0b860', tod));
+  L.pole = { x: cx, y: poleTop };
+
+  /* 裙楼 */
+  R(c, bx0, yP, BW, yG - yP, p.wall);
+  R(c, bx0, yP, BW, 1, p.lt); R(c, bx0, yP + 2, BW, 1, p.dk);
+  for (let f = 0; f < 6; f++) { st.f = 0.4 + r() * 1.2; winRow(c, bx0 + WW + 2, bx1 - WW - 2, yP + 4 + f * 4, 2, 3, 2, st); }
+  // 两端翼楼
+  for (const wx0 of [bx0, bx1 - WW]) {
+    R(c, wx0, yWt, WW, yG - yWt, p.lt);
+    R(c, wx0 - 1, yWt, WW + 2, 1, shade(p.lt, 1.08)); R(c, wx0, yWt + 2, WW, 1, p.dk);
+    for (let f = 0; f < 7; f++) { st.f = 0.4 + r() * 1.2; winRow(c, wx0 + 2, wx0 + WW - 2, yWt + 4 + f * 4, 2, 3, 2, st); }
+  }
+  R(c, bx0 + WW, yP + 3, 1, yG - yP - 3, p.dk); R(c, bx1 - WW - 1, yP + 3, 1, yG - yP - 3, p.dk);
+  R(c, bx1 - 1, yWt + 1, 1, yG - yWt - 1, p.dk);
+  /* 中央门廊（微凸的弧形） */
+  const pTop = yP - 3;
+  for (let x = px0; x < px1; x++) { const d = Math.abs(x + 0.5 - cx) / (PW / 2); R(c, x, pTop, 1, yG - pTop, mix(p.lt, p.dk, d * d * 0.55)); }
+  R(c, px0 - 1, pTop, PW + 2, 1, shade(p.lt, 1.1)); R(c, px0, pTop + 2, PW, 1, p.dk);
+  for (let f = 0; f < 2; f++) { st.f = 0.5 + r(); winRow(c, px0 + 3, px1 - 3, yP + 4 + f * 4, 2, 3, 2, st); }
+  const yC = yP + 12;
+  R(c, px0, yC, PW, 3, shade(p.lt, 1.04)); R(c, px0, yC + 3, PW, 1, p.dk);
+  const colTop = yC + 4, colH = yG - 3 - colTop;
+  const inter = { day: '#2a2c30', dawn: '#2c2228', dusk: '#4a3020', night: '#4e361c' }[tod];
+  R(c, px0 + 1, colTop, PW - 2, colH, inter);
+  if (tod === 'night' || tod === 'dusk') R(c, px0 + 1, colTop + colH - 4, PW - 2, 4, tod === 'night' ? '#7a5428' : '#6a4426');
+  for (let x = px0 + 2; x + 2 <= px1 - 1; x += 4) {
+    const d = Math.abs(x + 1 - cx) / (PW / 2), cc = mix(p.lt, p.dk, d * d * 0.5);
+    R(c, x, colTop, 2, colH, cc); R(c, x + 1, colTop + 1, 1, colH - 1, shade(cc, 0.86)); R(c, x - 1, colTop, 4, 1, cc);
+  }
+  /* 基座、台阶 */
+  R(c, bx0, yG - 3, BW, 3, p.plinth); R(c, bx0, yG - 3, BW, 1, shade(p.plinth, 1.25));
+  for (let i = 0; i < 6; i++) { const sw = PW + 4 + i * 6; R(c, cx - (sw >> 1), yG - 2 + i, sw, 1, i % 2 ? shade(p.plinth, 0.9) : shade(p.lt, 0.8)); }
+  /* 蓝杉 */
+  const sp = tint('#24342f', tod), spL = tint('#3a4c44', tod);
+  for (const [a, b] of [[bx0 + WW + 3, px0 - 3], [px1 + 4, bx1 - WW - 2]]) for (let x = a; x < b; x += 5 + Math.floor(r() * 3)) spruce(c, x, yG - 1, 4 + Math.floor(r() * 4), sp, spL);
+
+  /* 烟熏火燎（失败结局） */
+  if (o.smoke) {
+    const br = rng(seed + 9);
+    for (let i = 0; i < 50; i++) {
+      const f = Math.floor(br() * br() * 15), xx = tx0 + pw + 1 + 3 * Math.floor(br() * ((TW - 2 * pw - 2) / 3)), y = yTw0 + f * 3;
+      R(c, xx, y, 2, 2, '#050506');
+      if (br() < 0.3) L.burn.push({ x: xx, y, ph: br() * 6 });
+      for (let j = 1; j <= 2 + Math.floor(br() * 4); j++) if (bayer(xx, y - j) < 0.8 - j * 0.12) R(c, xx, y - j, 2, 1, '#0a0a0c');
+    }
+    const c0 = tod === 'night' ? '#2c2c33' : '#262628', c1 = tod === 'night' ? '#3c3c44' : '#383636';
+    L.smoke = [
+      { x: tx0 + Math.round(TW * 0.3), y: yTw0 + 8, sp: 0.07, hgt: yTw0 + 34, drift: 50 * k, rad: 15 * k + 3, n: 22, c0, c1 },
+      { x: tx0 + Math.round(TW * 0.68), y: yTw0 + 20, sp: 0.06, hgt: yTw0 + 44, drift: 60 * k, rad: 17 * k + 3, n: 22, c0, c1 },
+      { x: tx0 + Math.round(TW * 0.5), y: yTw0 + 2, sp: 0.08, hgt: yTw0 + 28, drift: 40 * k, rad: 11 * k + 3, n: 16, c0, c1 },
+    ];
+    glow(c, cx, yTw0 + 14, TW * 0.6, 22, '#c05020', 0.06);
+  }
+  return { cx, bx0, bx1, tx0, tx1, px0, px1, yP, yT, WW, TW, PW, k };
+}
+
+/* ---------------- 人群 ---------------- */
+function folk(c, x, y, hh, body, head) {
+  if (hh < 9) { R(c, x, y - hh + 2, 2, hh - 2, body); R(c, x, y - hh, 2, 2, head); }
+  else { R(c, x, y - hh + 3, 3, hh - 3, body); R(c, x + (hh & 1), y - hh, 2, 3, head); }
+}
+/* 一排小人：o {flags 概率, umb 概率, back 背影比例, holes:[{x,y,r}]} */
+function band(c, x0, x1, y, dens, sc, seed, tod, o, L) {
+  const r = rng(seed), fp = folkPal(tod), holes = o.holes || [];
+  const n = Math.round((x1 - x0) * dens * 0.5);
+  for (let k = 0; k < n; k++) {
+    const x = Math.round(x0 + r() * (x1 - x0)), hh = Math.max(4, Math.round((5.5 + r() * 2.5) * sc)), yy = y + Math.floor(r() * 2);
+    let body = pick(r, fp.cloth), head = r() < (o.back == null ? 0.65 : o.back) ? pick(r, fp.hair) : pick(r, fp.skin);
+    const fv = r(), uv = r();
+    let skip = false;
+    for (const hl of holes) if (Math.abs(x - hl.x) < hl.r && yy >= hl.y - 1 && yy - hh - (fv < (o.flags || 0) ? 8 : 0) <= hl.y + 1) skip = true;
+    if (skip) continue;
+    const fl = o.lights ? fireLight(o.lights, x, yy) : 0;
+    if (fl > 0) { body = mix(body, '#7a3c1c', fl * 0.45); head = mix(head, '#d88a48', fl * 0.6); }
+    folk(c, x, yy, hh, body, head);
+    if (o.flags && fv < o.flags) {
+      const ph = Math.round(6 * sc) + 2, fw = Math.max(4, Math.round(5 * sc)), fh = Math.max(3, Math.round(3.4 * sc));
+      R(c, x + 1, yy - hh - ph, 1, ph + 2, fp.pole);
+      L.flags.push({ x: x + 2, y: yy - hh - ph, k: r() < 0.88 ? 'tri' : 'rsfsr', w: fw, h: fh, ph: r() * 6 });
+    } else if (o.umb && uv < o.umb) {
+      const uc = pick(r, fp.umb), uy = yy - hh - 1, uw = Math.max(3, Math.round(3.4 * sc));
+      R(c, x - uw + 1, uy, uw * 2 + 1, 1, uc); R(c, x - uw + 2, uy - 1, uw * 2 - 1, 1, uc); R(c, x - uw + 4, uy - 2, Math.max(1, uw * 2 - 5), 1, uc);
+    }
+  }
+}
+/* 近景人物：x 中心，y 脚底（坐姿时为臀部）。f: {coat, legs, skin, hair, back, arm:'down'|'up'|'flag'|'paper'|'v', side, shirt, tie, sit, rim, helmet} */
+function figure(c, x, y, hh, f) {
+  hh = Math.max(5, Math.round(hh)); x = Math.round(x); y = Math.round(y);
+  const hd = Math.max(2, Math.round(hh * 0.16)), hw = Math.max(2, Math.round(hh * 0.135));
+  const tw = Math.max(3, Math.round(hh * 0.27)), th = Math.max(2, Math.round(hh * 0.36));
+  const lh = f.sit ? 0 : hh - hd - th;
+  const x0 = x - (tw >> 1), ty = y - lh - th, hy = ty - hd;
+  const aw = Math.max(1, Math.round(hh * 0.075)), al = Math.max(2, Math.round(th * 0.92));
+  let hand = null;
+  if (f.sit) {
+    const ll = Math.max(2, Math.round(hh * 0.24)), lw = Math.max(1, Math.round(hh * 0.1)), d = f.sit;
+    R(c, d > 0 ? x0 : x0 - ll, y - lw, tw + ll, lw, f.legs);
+    R(c, d > 0 ? x0 + tw + ll - lw : x0 - ll, y, lw, Math.max(2, Math.round(hh * 0.28)), f.legs);
+  } else {
+    const lw = Math.max(1, (tw - 1) >> 1);
+    R(c, x0, y - lh, lw, lh, f.legs); R(c, x0 + tw - lw, y - lh, lw, lh, f.legs);
+    R(c, x0, y - lh, tw, Math.max(1, Math.round(lh * 0.3)), f.legs);
+  }
+  R(c, x0, ty, tw, th, f.coat);
+  if (!f.back && f.shirt && tw >= 4) {
+    const sw = tw >= 6 ? 2 : 1;
+    R(c, x - (sw >> 1), ty, sw, Math.max(1, Math.round(th * 0.4)), f.shirt);
+    if (f.tie && th >= 6) R(c, x, ty + 1, 1, Math.round(th * 0.45), f.tie);
+  }
+  const armDown = (left) => { const ax = left ? x0 - aw : x0 + tw; R(c, ax, ty + 1, aw, al, f.coat); if (hh >= 12) R(c, ax, ty + 1 + al, aw, 1, f.skin); };
+  const armUp = (left) => {
+    const ax = left ? x0 - aw : x0 + tw, top = hy - Math.round(hh * 0.12);
+    R(c, ax, top, aw, ty + 2 - top, f.coat); R(c, ax, top - aw, aw, aw, f.skin);
+    return { x: ax, y: top - aw };
+  };
+  if (f.arm === 'paper') {
+    armDown(true); armDown(false);
+    const pw = Math.max(3, Math.round(hh * 0.26)), ph = Math.max(2, Math.round(hh * 0.17)), px = x - (pw >> 1), py = ty + Math.round(th * 0.22);
+    R(c, x0 - aw, ty + Math.round(th * 0.45), tw + aw * 2, aw, f.coat);
+    R(c, px, py, pw, ph, '#e8e6dc'); R(c, px, py + ph - 1, pw, 1, '#c4c2b8'); R(c, px + pw - 1, py, 1, ph, '#d4d2c8');
+    P(c, px - 1, py + ph - 1, f.skin); P(c, px + pw, py + ph - 1, f.skin);
+  } else if (f.arm === 'up' || f.arm === 'flag') {
+    const left = (f.side || 1) < 0;
+    hand = armUp(left); armDown(!left);
+  } else if (f.arm === 'v') {
+    hand = armUp(true); armUp(false);
+  } else { armDown(true); armDown(false); }
+  const hx = x - (hw >> 1);
+  R(c, hx, hy, hw, hd, f.back ? f.hair : f.skin);
+  if (f.helmet) R(c, hx - (hw > 2 ? 1 : 0), hy - 1, hw + (hw > 2 ? 2 : 0), Math.max(2, Math.round(hd * 0.6)), f.helmet);
+  else R(c, hx, hy, hw, Math.max(1, Math.round(hd * (f.back ? 1 : 0.34))), f.hair);
+  if (f.rim) { R(c, x0 + tw - 1, ty + 1, 1, th - 1, f.rim); P(c, hx + hw - 1, hy + 1, f.rim); }
+  return { hand, top: hy, x0, x1: x0 + tw };
+}
+/* 近景人群 */
+function crowdBig(c, x0, x1, y, n, h0, h1, seed, tod, o, L) {
+  const r = rng(seed), fp = folkPal(tod), items = [];
+  for (let i = 0; i < n; i++) items.push({ x: x0 + r() * (x1 - x0), hh: h0 + r() * (h1 - h0), dy: Math.floor(r() * 3) });
+  items.sort((a, b) => a.dy - b.dy);
+  for (const it of items) {
+    const back = r() < (o.back == null ? 0.6 : o.back), v = r(), sv = r();
+    if (o.skip && o.skip(it.x)) continue;
+    const f = { coat: pick(r, fp.cloth), legs: pick(r, fp.legs), skin: pick(r, fp.skin), hair: pick(r, fp.hair), back, arm: 'down', side: sv < 0.5 ? -1 : 1, rim: o.rim };
+    if (!back && sv < 0.35) f.shirt = tint('#c8c8c0', tod);
+    if (o.flags && v < o.flags) f.arm = 'flag';
+    else if (v < (o.flags || 0) + (o.up || 0.07)) f.arm = r() < 0.3 ? 'v' : 'up';
+    const g = figure(c, it.x, y + it.dy, it.hh, f);
+    if (f.arm === 'flag' && g.hand) {
+      const ph = Math.round(it.hh * 0.55), fw = Math.max(5, Math.round(it.hh * 0.42)), fh = Math.max(3, Math.round(it.hh * 0.28));
+      R(c, g.hand.x, g.hand.y - ph, 1, ph + Math.round(it.hh * 0.3), fp.pole);
+      L.flags.push({ x: g.hand.x + 1, y: g.hand.y - ph, k: o.tri || r() < 0.88 ? 'tri' : 'rsfsr', w: fw, h: fh, ph: r() * 6 });
+    } else if (o.umb && r() < o.umb) {
+      const uc = pick(r, fp.umb), uw = Math.max(3, Math.round(it.hh * 0.3)), uy = g.top - 2, ux = Math.round(it.x);
+      R(c, ux - uw, uy, uw * 2 + 1, 1, uc); R(c, ux - uw + 1, uy - 1, uw * 2 - 1, 1, uc); R(c, ux - uw + 3, uy - 2, Math.max(1, uw * 2 - 5), 1, uc); R(c, ux, uy + 1, 1, 2, uc);
+    }
+  }
+}
+
+/* ---------------- 坦克（T-72 侧视） ---------------- */
+/* cx 车体中心，yb 履带底，dir 1 朝右，s 缩放（s=1 车体 92px，炮管再伸出 36px） */
+function tankBig(c, cx, yb, dir, s, tod, o) {
+  o = o || {};
+  const kk = o.dim || 1, T = col => shade(tint(col, tod), kk);
+  const col = T('#555d3e'), lt = o.rim || T('#727a52'), dk = T('#353b25'), dk2 = T('#24281a'), trk = T('#1c1d18'), trk2 = T('#34352c'),
+    whl = T('#2c3024'), hub = T('#4c523c'), gun = T('#464d33'), drum = T('#3e4232'), rub = T('#25271f'), wood = T('#4a3c2a');
+  const L = 92, hx0 = cx - L * s / 2;
+  const wx = lx => dir > 0 ? hx0 + lx * s : cx + L * s / 2 - lx * s;
+  const rr = (lx, ly, lw, lh, cl) => {
+    let a = wx(lx), b = wx(lx + lw); if (a > b) { const t = a; a = b; b = t; }
+    const X0 = Math.round(a), X1 = Math.max(X0 + 1, Math.round(b)), Y0 = Math.round(yb + ly * s), Y1 = Math.max(Y0 + 1, Math.round(yb + (ly + lh) * s));
+    R(c, X0, Y0, X1 - X0, Y1 - Y0, cl);
+  };
+  const pp = (pts, cl) => poly(c, pts.map(q => [wx(q[0]), yb + q[1] * s]), cl);
+  const ee = (lx, ly, rad, cl) => fillEllipse(c, Math.round(wx(lx)), Math.round(yb + ly * s), Math.max(0.6, rad * s), Math.max(0.6, rad * s), cl);
+  const ln = (a, b, cl) => line(c, wx(a[0]), yb + a[1] * s, wx(b[0]), yb + b[1] * s, cl);
+  // 履带与负重轮
+  rr(7, -13, L - 14, 13, trk); ee(7.5, -6.5, 6.5, trk); ee(L - 7.5, -7, 6.5, trk);
+  for (let lx = 6; lx < L - 6; lx += 3) rr(lx, -1, 1, 1, trk2);
+  for (let i = 0; i < 6; i++) { const lx = 15 + i * 12.6; ee(lx, -6, 5.2, whl); ee(lx, -6, 2.4, hub); if (s > 0.6) ee(lx, -6, 0.7, dk2); }
+  ee(6.5, -7, 3.4, hub); ee(L - 7, -8, 3, hub);
+  // 车体
+  pp([[2, -22], [L - 22, -22], [L - 2, -16], [L - 2, -12], [2, -12]], col);
+  rr(2, -22, L - 24, 1, lt); ln([L - 22, -22], [L - 2, -16], lt);
+  rr(1, -22, 2, 10, dk);
+  rr(3, -17, L - 10, 6, rub); rr(3, -17, L - 10, 1, dk);
+  if (s > 0.5) for (let lx = 12; lx < L - 8; lx += 9) rr(lx, -16, 1, 5, dk2);
+  // 后部油桶、原木、工具箱
+  rr(2, -27, 10, 5, drum); rr(13, -27, 10, 5, drum); rr(2, -27, 21, 1, lt);
+  if (s > 0.5) { rr(6, -27, 1, 5, dk); rr(17, -27, 1, 5, dk); }
+  rr(1, -30, 22, 2.4, wood);
+  rr(26, -24, 10, 2, dk); rr(64, -24, 6, 2, dk);
+  // 炮塔
+  pp([[22, -22], [23, -28], [29, -32], [50, -32], [57, -29], [63, -24], [63, -22]], col);
+  rr(29, -32, 21, 1, lt); ln([50, -32], [57, -29], lt); ln([57, -29], [63, -24], lt);
+  rr(22, -23, 41, 1, dk);
+  rr(17, -29, 6, 6, dk); rr(17, -29, 6, 1, col);
+  rr(25, -31, 14, 1.4, T('#3a3e2c'));
+  rr(31, -35, 9, 3, col); rr(31, -35, 9, 1, lt); rr(32, -36, 6, 1, dk);
+  rr(38, -37.5, 11, 1, dk2); rr(37, -38, 2, 2, dk2);
+  rr(48, -34, 4, 2, dk);
+  rr(57, -33, 4, 3, dk); rr(60, -32, 1, 1, T('#8a9070'));
+  // 火炮
+  rr(61, -28.5, 4, 6, dk);
+  rr(64, -27.5, 30, 3, gun); rr(94, -27.2, 34, 2.2, gun);
+  rr(84, -28.5, 8, 4.4, gun); rr(84, -28.5, 8, 1, lt);
+  rr(64, -27.5, 20, 1, lt); rr(92, -27.2, 36, 1, shade(gun, 1.15));
+  rr(76, -27.5, 1, 3, dk); rr(103, -27.2, 1, 2.2, dk); rr(115, -27.2, 1, 2.2, dk);
+  rr(126, -27.6, 2.5, 2.8, gun);
+  // 天线
+  const ax = Math.round(wx(24.5)), ay = Math.round(yb - 64 * s);
+  R(c, ax, ay, 1, Math.round(yb - 31 * s) - ay, T('#80807a'));
+  // 编号
+  if (o.num) {
+    const ds = s >= 1.6 ? 2 : 1, nw = String(o.num).length * 4 * ds - ds;
+    const mx = Math.round((wx(30) + wx(48)) / 2 - nw / 2);
+    digits(c, mx, Math.round(yb - 29.5 * s), o.num, T('#d8d6c8'), ds);
+  }
+  const srt = (a, b) => [Math.round(Math.min(wx(a), wx(b))), Math.round(Math.max(wx(a), wx(b)))];
+  return { deckY: Math.round(yb - 22 * s), turY: Math.round(yb - 32 * s), rear: srt(2, 22), front: srt(63, L - 22), tur: srt(29, 50), hatch: Math.round(wx(35.5)), ax, ay, x0: Math.round(Math.min(wx(0), wx(L))), x1: Math.round(Math.max(wx(0), wx(L))) };
+}
+
+/* ---------------- 街垒 ---------------- */
+function trolley(c, x, y, len, sc, tod) {
+  const T = col => tint(col, tod);
+  const body = T('#b8ae96'), roof = T('#a49a84'), stripe = T('#8a3428'), glass = tod === 'night' ? '#0c1016' : T('#3a4450'), dk = T('#5a5446'), wheel = T('#141418');
+  const bh = Math.max(5, Math.round(9 * sc)), x0 = Math.round(x), yb = Math.round(y - 2 * sc);
+  R(c, x0, yb - bh, len, bh, body); R(c, x0 + 1, yb - bh - 1, len - 2, 1, roof);
+  const wy = yb - bh + Math.max(1, Math.round(2 * sc)), wh = Math.max(2, Math.round(3 * sc)), wp = Math.max(3, Math.round(5 * sc));
+  for (let i = x0 + 2; i + wp - 1 < x0 + len - 1; i += wp) R(c, i, wy, wp - 1, wh, glass);
+  R(c, x0, wy + wh + 1, len, Math.max(1, Math.round(sc)), stripe);
+  R(c, x0, yb - 1, len, 1, dk); R(c, x0 + len - 1, yb - bh, 1, bh, dk);
+  const wr = Math.max(1.2, 2 * sc);
+  fillEllipse(c, x0 + Math.round(len * 0.2), yb, wr, wr, wheel); fillEllipse(c, x0 + Math.round(len * 0.78), yb, wr, wr, wheel);
+  const pc = T('#3a3a3a');
+  R(c, x0 + Math.round(len * 0.45), yb - bh - 2, Math.max(2, Math.round(7 * sc)), 1, dk);
+  line(c, x0 + Math.round(len * 0.5), yb - bh - 2, x0 + Math.round(len * 0.08), yb - bh - Math.round(8 * sc), pc);
+  line(c, x0 + Math.round(len * 0.56), yb - bh - 2, x0 + Math.round(len * 0.16), yb - bh - Math.round(9 * sc), pc);
+}
+function barricade(c, x0, x1, y, sc, tod, seed, o) {
+  const r = rng(seed), T = col => tint(col, tod), gap = o.gap;
+  const conc = T('#7a7874'), concD = T('#58565a'), concL = T('#9a9892'), wood = T('#5c4432'), woodD = T('#3a2a20'), metal = T('#4a4e56'), rust = T('#6e4a30'), dark = T('#2a2826'), dark2 = T('#3a3634');
+  const inGap = x => gap && x >= gap[0] && x < gap[1];
+  (o.buses || []).forEach(b => trolley(c, b[0], y - Math.round(2 * sc), b[1], sc, tod));
+  for (let x = Math.round(x0); x < x1; x++) {
+    if (inGap(x)) continue;
+    const hg = Math.round((1.5 + 2.5 * (Math.sin(x * 0.23 + seed) * 0.5 + 0.5) + r() * 2) * sc);
+    R(c, x, y - hg, 1, hg, r() < 0.5 ? dark : dark2);
+  }
+  let x = Math.round(x0);
+  while (x < x1) {
+    if (inGap(x + 4)) { x = gap[1] + 1; continue; }
+    const v = r();
+    if (v < 0.3) {
+      const bw = Math.round((5 + r() * 4) * sc), bh = Math.max(2, Math.round((3 + r() * 2) * sc)), yy = y - bh - Math.round(r() * 2 * sc);
+      R(c, x, yy, bw, bh, conc); R(c, x, yy, bw, 1, concL); R(c, x + bw - 1, yy, 1, bh, concD);
+      x += bw + Math.floor(r() * 2);
+    } else if (v < 0.45) {
+      const bw = Math.round((8 + r() * 4) * sc), yy = y - Math.round((2 + r() * 3) * sc);
+      R(c, x, yy - Math.round(2 * sc), bw, 1, wood); R(c, x, yy, bw, 1, wood); R(c, x + 1, yy + 1, 1, Math.round(2 * sc), woodD); R(c, x + bw - 2, yy + 1, 1, Math.round(2 * sc), woodD);
+      x += bw;
+    } else if (v < 0.75) {
+      const n = 3 + Math.floor(r() * 4);
+      for (let i = 0; i < n; i++) { const bw = Math.round((2 + r() * 5) * sc), bh = Math.max(1, Math.round((1 + r() * 3) * sc)); R(c, x + Math.round(r() * 6 * sc), y - Math.round((2 + r() * 6) * sc), bw, bh, pick(r, [wood, metal, conc, woodD, dark2, rust])); }
+      x += Math.round((5 + r() * 5) * sc);
+    } else {
+      const n = 2 + Math.floor(r() * 3);
+      for (let i = 0; i < n; i++) { const bx = x + Math.round(r() * 5 * sc), by = y - Math.round((2 + r() * 3) * sc), ln = (5 + r() * 6) * sc, a = -Math.PI / 2 + (r() - 0.5) * 1.6; line(c, bx, by, bx + Math.cos(a) * ln, by + Math.sin(a) * ln, rust); }
+      x += Math.round((4 + r() * 4) * sc);
+    }
+  }
+  (o.flagsAt || []).forEach(fx => { const fp = folkPal(tod); R(c, fx, y - Math.round(16 * sc), 1, Math.round(14 * sc), fp.pole); o.L.flags.push({ x: fx + 1, y: y - Math.round(16 * sc), k: 'tri', w: Math.max(5, Math.round(7 * sc)), h: Math.max(3, Math.round(5 * sc)), ph: fx }); });
+}
+function lamp(c, x, y, hh, tod) {
+  const pc = tint('#5a5a58', tod);
+  if (tod === 'night' || tod === 'dusk') glow(c, x, y - hh + 2, 6, 5, '#e8b060', 0.07);
+  R(c, x, y - hh, 1, hh, pc); R(c, x - 2, y - hh, 5, 1, pc);
+  const on = tod === 'night' || tod === 'dusk';
+  P(c, x - 2, y - hh + 1, on ? '#f8d890' : pc); P(c, x + 2, y - hh + 1, on ? '#f8d890' : pc);
+}
+function fireBase(c, f, tod) {
+  glow(c, f.x, f.y, f.sz * 5, f.sz * 1.5, '#f09030', tod === 'day' ? 0.05 : 0.09);
+  R(c, f.x - f.sz, f.y - 1, f.sz * 2, 1, '#2a1a10'); R(c, f.x - f.sz + 1, f.y, f.sz * 2 - 2, 1, '#1a120c');
+  P(c, f.x - f.sz - 1, f.y - 2, '#3a2416'); P(c, f.x + f.sz, f.y - 2, '#3a2416');
+}
+
+/* ---------------- 动画层 ---------------- */
+function drawBeams(c, L, t) {
+  if (!L.top || !L.beams.length) return;
+  const top = L.top, W = L.w;
+  c.fillStyle = '#c4d0ee';
+  for (const b of L.beams) {
+    const a = b.a + b.amp * Math.sin(t * b.sp + b.ph);
+    for (let pass = 0; pass < 2; pass++) {
+      const spr = pass ? b.spread * 0.4 : b.spread, tl = Math.tan(a - spr), tr = Math.tan(a + spr);
+      for (let y = Math.min(b.oy, L.yH - 1); y >= 0; y--) {
+        const d = b.oy - y;
+        const x0 = Math.max(0, Math.round(b.ox + d * tl)), x1 = Math.min(W - 1, Math.round(b.ox + d * tr));
+        if (x1 < x0) continue;
+        c.globalAlpha = b.al * (pass ? 0.9 : 0.55) * (0.45 + 0.55 * y / b.oy);
+        let run = -1;
+        for (let x = x0; x <= x1 + 1; x++) {
+          const ok = x <= x1 && y < top[x];
+          if (ok && run < 0) run = x;
+          else if (!ok && run >= 0) { c.fillRect(run, y, x - run, 1); run = -1; }
+        }
+      }
+    }
+  }
+  c.globalAlpha = 1;
+}
+function drawSmoke(c, L, t) {
+  for (const s of L.smoke) {
+    for (let i = 0; i < s.n; i++) {
+      const a = (t * s.sp + i / s.n) % 1, y = s.y - a * s.hgt;
+      const x = s.x + a * a * s.drift + Math.sin(t * 0.7 + i * 1.7) * 2 * a, rad = 1.5 + a * s.rad;
+      c.globalAlpha = 0.6 * (1 - a) + 0.12;
+      fillEllipse(c, Math.round(x), Math.round(y), rad, rad * 0.8, a < 0.1 ? '#6a3418' : i % 3 ? s.c0 : s.c1);
+    }
+  }
+  c.globalAlpha = 1;
+}
+function animCommon(c, w, h, t, o, L) {
+  drawBeams(c, L, t);
+  if (L.smoke.length) drawSmoke(c, L, t);
+  for (const f of L.flick) if (Math.sin(t * f.sp + f.ph) > 0.82) { R(c, f.x, f.y, f.w, f.h, f.a); R(c, f.x, f.y, f.w, 1, f.b); }
+  for (const b of L.burn) { const v = Math.sin(t * 9 + b.ph) + Math.sin(t * 23 + b.ph * 3) * 0.5; R(c, b.x, b.y, 2, 2, v > 0.6 ? '#f8d050' : v > -0.3 ? '#f09030' : '#a03018'); }
+  if (L.pole) flagD(c, L.pole.x + 1, L.pole.y, o.flag || 'rsfsr', t, L.pole.w || 9, L.pole.h || 6, L.pdim || 1);
+  if (L.water) {
+    const W = L.water;
+    c.fillStyle = W.col;
+    for (let i = 0; i < W.n; i++) {
+      const y = W.y0 + 1 + ((i * 7) % Math.max(1, W.y1 - W.y0 - 1)), len = 2 + (i % 4) * 2;
+      const x = Math.round(((i * 53.7 + t * (3 + (i % 3) * 2)) % (w + 20)) - 10);
+      c.fillRect(x, y, len, 1);
+    }
+  }
+  for (const f of L.fires) AH.fire(c, f.x, f.y, t, f.sz);
+  for (const f of L.flags) flagD(c, f.x, f.y, f.k, t + f.ph, f.w, f.h, L.fdim || 1);
+  if (L.rain) {
+    AH.rain(c, w, h, t, L.rain, L.rainCol);
+    c.fillStyle = '#5a6278';
+    const s = Math.floor(t * 12);
+    for (let i = 0; i < 10; i++) { const q = ((s + i * 7) * 2654435761) >>> 0; const x = q % w, y = L.yG + 4 + ((q >>> 12) % Math.max(1, h - L.yG - 4)); c.fillRect(x - 1, y, 3, 1); }
+  }
+  if (L.flash) {
+    const fz = L.flash;
+    for (let i = 0; i < 3; i++) {
+      const slot = Math.floor(t * 7) + i * 131, q = ((slot * 2654435761) ^ (slot >>> 3)) >>> 0;
+      if ((q % 100) > 9) continue;
+      const x = fz.x0 + (q >>> 8) % (fz.x1 - fz.x0), y = fz.y0 + (q >>> 16) % (fz.y1 - fz.y0);
+      c.globalAlpha = 0.25; fillEllipse(c, x, y, 4, 3, '#ffffff'); c.globalAlpha = 1;
+      R(c, x - 3, y, 7, 1, '#f4f4ff'); R(c, x, y - 3, 1, 7, '#f4f4ff'); R(c, x - 1, y - 1, 3, 3, '#ffffff');
+    }
+  }
+}
+
+/* ---------------- 场景：wh ---------------- */
+const CROWD = [[], [[6, 0.1, 0.9], [26, 0.07, 1.1]], [[6, 0.32, 0.9], [20, 0.22, 1.0], [36, 0.18, 1.15]], [[5, 0.55, 0.85], [16, 0.45, 0.95], [28, 0.42, 1.05], [42, 0.36, 1.2]]];
+const WH = {
+  base(c, w, h, o) {
+    const tod = todOf(o), L = newLay(w, h, o);
+    const narrow = w < 240, wet = !!o.rain;
+    const yG = Math.round(h * 0.7), BW = Math.round(w * (narrow ? 0.9 : 0.64)), cx = Math.round(w * (narrow ? 0.5 : 0.55));
+    L.yH = yG; L.yG = yG;
+    drawSky(c, w, yG + 1, tod, 7, { overcast: wet || o.smoke, clouds: wet ? 8 : 5 });
+    const sky0 = o.search ? c.getImageData(0, 0, w, yG) : null;
+    skyline(c, w, yG, tod, 21, { hiX: Math.round(w * (narrow ? 0.13 : 0.1)), hiS: narrow ? 0.6 : 0.76, cmX: Math.round(w * (narrow ? 0.93 : 0.95)), cmS: narrow ? 0.55 : 0.7, lit: o.smoke ? 0.4 : 1 });
+    ground(c, w, h, yG, tod, wet);
+    const G = drawWH(c, cx, yG, BW, tod, o, L, 11);
+    if (narrow) { L.pole.w = 8; L.pole.h = 5; }
+    L.fdim = FDIM[tod]; L.pdim = Math.min(1, FDIM[tod] + 0.2);
+    const lv = clamp(o.crowd | 0, 0, 4), nt = clamp(o.tanks | 0, 0, 3);
+    // 空场时：前景是莫斯科河与花岗岩护墙
+    if (lv === 0 && !nt && !o.barricade) {
+      const yR = h - 20, S = SKY[tod];
+      R(c, 0, yR - 4, w, 1, tint('#58565a', tod));
+      R(c, 0, yR - 3, w, 3, tint('#7a7470', tod)); R(c, 0, yR - 3, w, 1, tint('#9a948c', tod)); R(c, 0, yR, w, 1, tint('#3a3638', tod));
+      for (let x = 4; x < w; x += 16) R(c, x, yR - 3, 1, 3, tint('#5a5652', tod));
+      const wa = mix(S[S.length - 1], '#141c2a', 0.62), wb = mix(S[1], '#0c1018', 0.5), wl = mix(S[S.length - 1], '#3a4250', 0.45);
+      grad(c, 0, yR + 1, w, h - yR - 1, [wa, wb]);
+      const rr = rng(5);
+      for (let i = 0; i < w * 0.18; i++) { const x = Math.floor(rr() * w), y = yR + 2 + Math.floor(rr() * (h - yR - 2)); R(c, x, y, 2 + Math.floor(rr() * 5), 1, wl); }
+      L.water = { y0: yR + 1, y1: h, n: 12, col: wl };
+      // 滨河街车道
+      const asp = tint('#3a3a3e', tod);
+      R(c, 0, yR - 15, w, 10, asp); R(c, 0, yR - 15, w, 1, tint('#5a5a5c', tod)); R(c, 0, yR - 5, w, 1, tint('#2a2a2e', tod));
+      for (let x = 2; x < w; x += 10) R(c, x, yR - 10, 5, 1, tint('#8a8a84', tod));
+      [Math.round(w * 0.18), Math.round(w * 0.82)].forEach(x => lamp(c, x, yR - 4, 14, tod));
+    }
+    if (sky0) {
+      L.top = topMask(c, sky0, w, yG);
+      L.beams = [
+        { ox: Math.round(w * 0.06), oy: yG, a: 0.32, amp: 0.28, sp: 0.31, ph: 0, spread: 0.035, al: 0.16 },
+        { ox: Math.round(w * 0.94), oy: yG, a: -0.3, amp: 0.3, sp: 0.27, ph: 2.1, spread: 0.035, al: 0.16 },
+        { ox: Math.round(w * 0.38), oy: yG, a: 0.05, amp: 0.45, sp: 0.19, ph: 4.2, spread: 0.03, al: 0.12 },
+      ];
+    }
+    if (wet) { reflect(c, w, yG, Math.min(34, (L.water ? L.water.y0 - 6 : h) - yG - 5), 0.3); L.rain = Math.round(w * h / 240); L.rainCol = 'rgba(160,178,210,0.32)'; }
+    // 篝火
+    const FI = o.fires >= 2 ? [[-0.36, 22, 5], [0.31, 20, 5], [-0.06, 35, 6], [0.47, 30, 4]] : o.fires >= 1 ? [[-0.36, 22, 4], [0.31, 20, 4]] : [];
+    for (const f of FI) { const F = { x: clamp(Math.round(cx + f[0] * BW), 8, w - 8), y: yG + f[1], sz: narrow ? Math.max(3, f[2] - 1) : f[2] }; L.fires.push(F); fireBase(c, F, tod); }
+    const holes = L.fires.map(f => ({ x: f.x, y: f.y, r: f.sz * 1.8 }));
+    // 按深度排序的绘制操作
+    const ops = [];
+    const umb = wet ? 0.16 : 0, fl = o.flags ? 0.04 : lv >= 2 ? 0.012 : 0;
+    const bo = { flags: fl, umb, holes, lights: L.fires };
+    if (lv === 4) {
+      for (let dy = 4, i = 0; yG + dy < h + 8; dy += 4, i++) { const yy = yG + dy, sc = 0.8 + 0.85 * dy / (h - yG); ops.push({ y: yy, f: () => band(c, -2, w + 2, yy, 0.95, sc, 100 + i, tod, bo, L) }); }
+    } else if (lv > 0) {
+      CROWD[lv].forEach((b, i) => {
+        const yy = yG + b[0];
+        ops.push({ y: yy - 2, f: () => band(c, -2, w + 2, yy - 2, b[1] * 0.6, b[2] * 0.95, 200 + i, tod, bo, L) });
+        ops.push({ y: yy, f: () => band(c, -2, w + 2, yy, b[1], b[2], 300 + i, tod, bo, L) });
+      });
+    }
+    if (o.barricade) {
+      const yB = yG + 14, sc = narrow ? 0.75 : 0.9, gap = [G.cx - (G.PW >> 1) + 2, G.cx + (G.PW >> 1) - 2];
+      const buses = narrow ? [[Math.round(w * 0.04), 30]] : [[Math.round(G.bx0 + G.WW * 0.2), 34], [Math.round(G.bx1 - G.WW * 2.6), 28]];
+      ops.push({ y: yB, f: () => barricade(c, 0, w, yB, sc, tod, 41, { gap, buses, flagsAt: o.flags || lv >= 2 ? [Math.round(G.bx0 + G.WW * 2.2), Math.round(G.bx1 - G.WW * 0.5)] : [], L }) });
+    }
+    if (tod !== 'day' || !o.barricade) {
+      [G.bx0 - 6, G.px0 - 10, G.px1 + 10, G.bx1 + 6].forEach(x => { if (x > 2 && x < w - 2) ops.push({ y: yG + 9, f: () => lamp(c, x, yG + 9, 13, tod) }); });
+    }
+    const TK = [{ x: -0.3, y: 31, d: 1 }, { x: 0.3, y: 33, d: -1 }, { x: 0.02, y: 45, d: 1 }];
+    const ts = narrow ? 0.34 : 0.42;
+    for (let i = 0; i < nt; i++) {
+      const tk = TK[i], tx = Math.round(cx + tk.x * BW), ty = yG + tk.y;
+      ops.push({ y: ty, f: () => { const R0 = tankBig(c, tx, ty, tk.d, ts, tod, {}); if (o.flags || o.flag === 'tri') L.flags.push({ x: R0.ax + 1, y: R0.ay, k: 'tri', w: 5, h: 3, ph: i }); } });
+    }
+    ops.sort((a, b) => a.y - b.y).forEach(op => op.f());
+  },
+  anim(c, w, h, t, o) { const L = getLay(WH, w, h, o); if (L) animCommon(c, w, h, t, o, L); },
+};
+
+/* ---------------- 场景：title ---------------- */
+const TITLE = {
+  base(c, w, h, o) {
+    const tod = o.tod && TODS[o.tod] ? o.tod : 'night', L = newLay(w, h, o);
+    const narrow = w < 240;
+    const yG = Math.round(h * 0.68), BW = Math.round(w * (narrow ? 0.86 : 0.56)), cx = Math.round(w * (narrow ? 0.54 : 0.665));
+    L.yH = yG; L.yG = yG;
+    drawSky(c, w, yG + 1, tod, 3, { overcast: true, clouds: 7, cloudLow: true });
+    // 地平线上方的暖色雾光（篝火、城市）
+    glow(c, cx + BW * 0.1, yG, BW * 0.8, 30, '#a05030', 0.045);
+    const sky0 = c.getImageData(0, 0, w, yG);
+    skyline(c, w, yG, tod, 33, { hiX: Math.round(w * 0.12), hiS: narrow ? 0.42 : 0.52, cmX: Math.round(w * 0.985), cmS: 0.6, lit: 0.8 });
+    ground(c, w, h, yG, tod, true);
+    const G = drawWH(c, cx, yG, BW, tod, { pLit: 0.45 }, L, 5);
+    L.top = topMask(c, sky0, w, yG);
+    L.fdim = 0.6; L.pdim = 0.8;
+    L.beams = narrow ? [
+      { ox: Math.round(w * 0.3), oy: yG, a: 0.28, amp: 0.2, sp: 0.33, ph: 0, spread: 0.035, al: 0.14 },
+      { ox: Math.round(w * 0.95), oy: yG, a: -0.3, amp: 0.22, sp: 0.26, ph: 2, spread: 0.035, al: 0.14 },
+    ] : [
+      { ox: Math.round(w * 0.42), oy: yG, a: 0.32, amp: 0.15, sp: 0.33, ph: 0, spread: 0.032, al: 0.14 },
+      { ox: Math.round(w * 0.86), oy: yG, a: -0.24, amp: 0.24, sp: 0.27, ph: 2, spread: 0.035, al: 0.15 },
+      { ox: Math.round(w * 1.02), oy: yG - 4, a: -0.62, amp: 0.2, sp: 0.21, ph: 4, spread: 0.03, al: 0.12 },
+    ];
+    reflect(c, w, yG, Math.min(30, h - yG - 5), 0.28);
+    L.rain = Math.round(w * h / 520); L.rainCol = 'rgba(150,168,205,0.26)';
+    const FI = narrow ? [[0.66, 24, 5], [0.93, 33, 4]] : [[0.47, 27, 5], [0.79, 23, 6], [0.965, 36, 5]];
+    for (const f of FI) { const F = { x: Math.round(w * f[0]), y: yG + f[1], sz: f[2] }; L.fires.push(F); fireBase(c, F, tod); }
+    const holes = L.fires.map(f => ({ x: f.x, y: f.y, r: f.sz * 1.8 }));
+    const bo = { flags: 0.025, umb: 0.2, holes, lights: L.fires };
+    const ts = narrow ? 0.5 : 0.8, tx = Math.round(w * (narrow ? 0.3 : 0.2)), ty = h - 2;
+    const tEnd = Math.round(tx + 46 * ts + 6);
+    const xl = Math.round(w * (narrow ? 0.05 : 0.3));
+    const ops = [];
+    [[3, 0.75, 0.8], [7, 0.75, 0.85], [11, 0.7, 0.9], [20, 0.65, 0.95], [25, 0.6, 1.0], [31, 0.6, 1.05], [38, 0.55, 1.12], [46, 0.5, 1.2], [55, 0.45, 1.3]].forEach((b, i) => {
+      const yy = yG + b[0], x0 = i < 4 ? xl - 20 + i * 2 : tEnd + (i - 4) * 4;
+      ops.push({ y: yy, f: () => band(c, x0, w + 2, yy, b[1], b[2], 500 + i, tod, bo, L) });
+      if (!narrow && i < 4) ops.push({ y: yy, f: () => band(c, -2, xl - 10, yy, 0.16, b[2], 600 + i, tod, bo, L) });
+    });
+    const yB = yG + 16;
+    ops.push({ y: yB, f: () => barricade(c, narrow ? 0 : Math.round(w * 0.26), w, yB, narrow ? 0.75 : 0.9, tod, 47, { gap: [G.cx - (G.PW >> 1) + 3, G.cx + (G.PW >> 1) - 3], buses: narrow ? [] : [[Math.round(w * 0.33), 34], [Math.round(G.bx1 - 30), 30]], flagsAt: [Math.round(G.bx0 + 18), Math.round(G.bx1 - 6)], L }) });
+    [G.px0 - 10, G.px1 + 10].forEach(x => ops.push({ y: yG + 9, f: () => lamp(c, x, yG + 9, 13, tod) }));
+    // 左下大坦克（暗，篝火的暖色轮廓光）
+    ops.push({ y: h + 50, f: () => {
+      const rim = '#6a4c34';
+      const T = tankBig(c, tx, ty, 1, ts, tod, { dim: 1.35, rim });
+      L.flags.push({ x: T.ax + 1, y: T.ay, k: 'tri', w: Math.round(13 * ts), h: Math.round(9 * ts), ph: 0.5 });
+      const fp = folkPal(tod), sil = shade(fp.cloth[1], 0.9), hd = shade(fp.hair[0], 0.9), sk = shade(fp.skin[3], 0.8), rimP = '#5a4030';
+      const H0 = Math.round(22 * ts);
+      figure(c, T.rear[0] + Math.round(5 * ts), T.deckY - Math.round(5 * ts), H0, { coat: sil, legs: shade(sil, 0.8), skin: sk, hair: hd, sit: -1, back: true, rim: rimP });
+      figure(c, T.rear[0] + Math.round(15 * ts), T.deckY - Math.round(5 * ts), H0, { coat: shade(fp.cloth[2], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, sit: 1, back: false, rim: rimP });
+      const uc = fp.umb[0], ux = T.rear[0] + Math.round(15 * ts), uy = T.deckY - Math.round(5 * ts) - H0 - 2, uw = Math.round(8 * ts);
+      R(c, ux - uw, uy, uw * 2 + 1, 1, uc); R(c, ux - uw + 1, uy - 1, uw * 2 - 1, 1, uc); R(c, ux - uw + 3, uy - 2, uw * 2 - 5, 1, uc); R(c, ux, uy + 1, 1, 4, uc);
+      figure(c, T.tur[0] + Math.round(8 * ts), T.turY, Math.round(24 * ts), { coat: shade(fp.cloth[0], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, arm: 'up', side: 1, back: false, rim: rimP });
+      figure(c, T.tur[1] - Math.round(2 * ts), T.turY + 1, H0, { coat: shade(fp.cloth[4], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, sit: 1, back: false, rim: rimP });
+      figure(c, T.front[0] + Math.round(4 * ts), T.deckY, Math.round(22 * ts), { coat: shade(fp.cloth[5], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, sit: 1, rim: rimP });
+    } });
+    ops.sort((a, b) => a.y - b.y).forEach(op => op.f());
+  },
+  anim(c, w, h, t, o) { const L = getLay(TITLE, w, h, o); if (L) animCommon(c, w, h, t, o, L); },
+};
+
+/* ---------------- 场景：tank（近景白宫 + 110 号坦克） ---------------- */
+function bigWindow(c, x, y, ww, wh, p, lit) {
+  R(c, x - 1, y - 1, ww + 2, wh + 2, p.dk);
+  R(c, x, y, ww, wh, lit || p.win); R(c, x, y, ww, 1, lit ? shade(lit, 1.08) : p.win2); P(c, x, y + 1, lit ? lit : p.win2);
+  R(c, x + (ww >> 1), y, 1, wh, p.mull); R(c, x, y + Math.round(wh * 0.35), ww, 1, p.mull);
+  R(c, x - 1, y + wh + 1, ww + 2, 1, p.lt);
+}
+function whClose(c, w, h, yGb, tod, z, L) {
+  const p = PAL[tod], S = SKY[tod], r = rng(77), cx = Math.round(w / 2);
+  const yPc = yGb - Math.round(66 * z);
+  const pl = p.pLit * 0.8, litc = () => pick(r, LIT);
+  drawSky(c, w, yPc + 2, tod, 9, { clouds: 0 });
+  const G = GROUND[tod];
+  grad(c, 0, yGb, w, h - yGb, [mix(G, S[S.length - 1], 0.2), G, shade(G, 0.8)]);
+  // 塔楼下部
+  let TW = Math.round(196 * z); TW += TW & 1;
+  const t0 = cx - TW / 2, t1 = t0 + TW, sd = Math.round(8 * z), cp = Math.round(10 * z);
+  const fp = Math.max(5, Math.round(8 * z)), gh = Math.max(3, Math.round(5 * z)), mp = Math.max(4, Math.round(6 * z)), band0 = Math.round(5 * z);
+  R(c, t0, 0, TW, yPc, p.mull); R(c, t1, 0, sd, yPc, p.side);
+  for (let y = yPc - band0 - fp; y > -fp; y -= fp) {
+    R(c, t0, y, TW, fp - gh, p.wall); R(c, t1, y, sd, fp - gh, shade(p.side, 1.12));
+    for (let x = t0 + cp + 1; x + mp - 1 <= t1 - cp; x += mp) { const lit = r() < pl ? litc() : null; R(c, x, y + fp - gh, mp - 1, gh, lit || p.win); R(c, x, y + fp - gh, mp - 1, 1, lit || p.win2); }
+    R(c, t1, y + fp - gh, sd, gh, shade(p.win, 0.85));
+  }
+  R(c, t0, yPc - band0, TW, band0, p.wall);
+  R(c, t0, 0, cp, yPc, p.lt); R(c, t1 - cp, 0, cp, yPc, p.lt); R(c, t1 - cp, 0, 1, yPc, p.wall); R(c, t0 + cp - 1, 0, 1, yPc, p.dk);
+  // 裙楼
+  R(c, 0, yPc, w, yGb - yPc, p.wall);
+  const cz = Math.max(3, Math.round(6 * z)), dz = Math.max(1, Math.round(2 * z)), dp = Math.max(3, Math.round(4 * z));
+  R(c, 0, yPc, w, 2, p.lt); R(c, 0, yPc + 2, w, cz - 2, p.wall);
+  for (let x = 0; x < w; x += dp) R(c, x, yPc + 2, dz, dz, p.dk);
+  R(c, 0, yPc + cz, w, 1, p.dk);
+  const wp = Math.round(12 * z), ww = Math.round(7 * z), wh = Math.round(7 * z), fpP = Math.round(12 * z);
+  const x00 = cx - (ww >> 1) - Math.ceil(cx / wp) * wp;
+  for (let f = 0; f < 5; f++) {
+    const wy = yPc + cz + Math.round(4 * z) + f * fpP;
+    if (wy + wh > yGb - Math.round(5 * z)) break;
+    for (let x = x00; x < w; x += wp) bigWindow(c, x, wy, ww, wh, p, r() < pl ? litc() : null);
+  }
+  // 中央凸出部分 + 柱廊
+  let PWc = Math.round(236 * z); PWc += PWc & 1;
+  const q0 = cx - PWc / 2, q1 = q0 + PWc, qTop = yPc - Math.round(6 * z);
+  for (let x = q0; x < q1; x++) { const d = Math.abs(x + 0.5 - cx) / (PWc / 2); R(c, x, qTop, 1, yGb - qTop, mix(p.lt, p.dk, d * d * 0.5)); }
+  R(c, q0 - 1, qTop, PWc + 2, 2, shade(p.lt, 1.08)); R(c, q0, qTop + 3, PWc, 1, p.dk);
+  for (let f = 0; f < 2; f++) {
+    const wy = yPc + cz + Math.round(4 * z) + f * fpP;
+    for (let x = x00; x < w; x += wp) if (x - 2 > q0 && x + ww + 2 < q1) bigWindow(c, x, wy, ww, wh, p, r() < pl ? litc() : null);
+  }
+  const yE = yPc + cz + Math.round(4 * z) + 2 * fpP, eh = Math.max(3, Math.round(5 * z));
+  R(c, q0, yE, PWc, eh, shade(p.lt, 1.05)); R(c, q0, yE + eh, PWc, 1, p.dk); R(c, q0, yE + 1, PWc, 1, shade(p.lt, 0.92));
+  const colT = yE + eh + 1, colB = yGb - Math.round(3 * z), colH = colB - colT;
+  const inter = { day: '#26282c', dawn: '#2a2026', dusk: '#3e2a1e', night: '#4a321a' }[tod];
+  R(c, q0 + 1, colT, PWc - 2, colH, inter);
+  const cw = Math.max(3, Math.round(6 * z)), cpp = Math.max(6, Math.round(13 * z));
+  // 门（玻璃门）
+  for (let x = q0 + Math.round(cpp * 0.5); x < q1 - cpp; x += cpp * 2) {
+    const dw = cpp - cw - 2, dh = Math.round(colH * 0.62);
+    R(c, x + cw + 1, colB - dh, dw, dh, shade(inter, 1.6)); R(c, x + cw + 1 + (dw >> 1), colB - dh, 1, dh, shade(inter, 0.8));
+    R(c, x + cw + 1, colB - dh, dw, 1, shade(inter, 2.2));
+  }
+  for (let x = q0 + 2; x + cw <= q1 - 2; x += cpp) {
+    const d = Math.abs(x + cw / 2 - cx) / (PWc / 2), cc = mix(p.lt, p.dk, d * d * 0.45);
+    R(c, x, colT, cw, colH, cc); R(c, x + cw - 1, colT, 1, colH, shade(cc, 0.82)); R(c, x + 1, colT, 1, colH, shade(cc, 1.05));
+    if (cw >= 5) R(c, x + (cw >> 1), colT + 2, 1, colH - 4, shade(cc, 0.9));
+    R(c, x - 1, colT, cw + 2, Math.max(1, Math.round(2 * z)), shade(cc, 1.06)); R(c, x - 1, colB - Math.max(1, Math.round(2 * z)), cw + 2, Math.max(1, Math.round(2 * z)), shade(cc, 0.9));
+  }
+  // 台阶
+  const sh = Math.max(1, Math.round(2 * z));
+  for (let i = 0, y = colB; y < yGb + Math.round(8 * z); i++, y += sh) R(c, 0, y, w, sh, i % 2 ? shade(p.plinth, 0.95) : shade(p.lt, 0.78));
+  // 两侧蓝杉
+  const spc = tint('#24342f', tod), spl = tint('#3a4c44', tod);
+  if (q0 > 6) { spruce(c, Math.round(q0 / 2), yGb - Math.round(2 * z), Math.round(26 * z), spc, spl); }
+  if (q1 < w - 6) { spruce(c, Math.round((q1 + w) / 2), yGb - Math.round(2 * z), Math.round(26 * z), spc, spl); }
+  return { yStep: yGb + Math.round(8 * z) };
+}
+function crewman(c, T, s, tod) {
+  const hx = T.hatch, ty = T.turY;
+  R(c, hx - Math.round(6 * s), ty - Math.round(8 * s), Math.max(1, Math.round(2 * s)), Math.round(7 * s), tint('#4a5236', tod));
+  R(c, hx - Math.round(3 * s), ty - Math.round(4 * s), Math.round(7 * s), Math.round(3 * s), tint('#3a3e2c', tod));
+  R(c, hx - Math.round(1 * s), ty - Math.round(8 * s), Math.round(3 * s), Math.round(4 * s), tint('#b08a70', tod));
+  R(c, hx - Math.round(1.5 * s), ty - Math.round(9 * s), Math.round(4 * s), Math.round(2 * s), tint('#1c1c1c', tod));
+}
+const TANK = {
+  base(c, w, h, o) {
+    const tod = todOf(o), L = newLay(w, h, o), narrow = w < 240;
+    const z = narrow ? 0.7 : 1, zt = narrow ? 0.82 : 1, yGb = Math.round(h * (narrow ? 0.55 : 0.6));
+    L.yG = yGb; L.yH = 0; L.fdim = FDIM[tod];
+    whClose(c, w, h, yGb, tod, z, L);
+    const fp = folkPal(tod);
+    const cb = { flags: 0.12, up: 0.08, back: 0.55 };
+    if (!o.defect) {
+      const s = 1.1 * zt, tx = Math.round(w * (narrow ? 0.4 : 0.42)), yb = h - Math.round(12 * zt);
+      crowdBig(c, -4, w + 4, yGb + Math.round(10 * zt), Math.round(34 * zt + 8), 11 * zt, 14 * zt, 901, tod, cb, L);
+      crowdBig(c, -4, w + 4, yGb + Math.round(18 * zt), Math.round(30 * zt + 6), 13 * zt, 16 * zt, 902, tod, cb, L);
+      const T = tankBig(c, tx, yb, 1, s, tod, { num: '110' });
+      crewman(c, T, s, tod);
+      // 举旗的人（炮塔后部）
+      const gF = figure(c, T.tur[0] - Math.round(3 * s), T.turY + 1, Math.round(24 * s), { coat: tint('#4a4440', tod), legs: tint('#2a2a30', tod), skin: tint('#b08a70', tod), hair: tint('#3a2c22', tod), arm: 'flag', side: 1 });
+      if (gF.hand) { const ph = Math.round(16 * s); R(c, gF.hand.x, gF.hand.y - ph, 1, ph + Math.round(10 * s), fp.pole); L.flags.push({ x: gF.hand.x + 1, y: gF.hand.y - ph, k: 'tri', w: Math.round(16 * s), h: Math.round(10 * s), ph: 0 }); }
+      // 保镖（左，炮塔前）
+      figure(c, T.front[0] - Math.round(5 * s), T.deckY - Math.round(1 * s), Math.round(25 * s), { coat: tint('#34363a', tod), legs: tint('#2a2b30', tod), skin: tint('#b8907a', tod), hair: tint('#3a3028', tod), shirt: tint('#d8d8d4', tod), tie: tint('#2a2a3a', tod) });
+      // 讲话人：白发、深色西装、手持文稿
+      const sx = Math.round((T.front[0] + T.front[1]) / 2) + Math.round(2 * s);
+      figure(c, sx, T.deckY, Math.round(27 * s), { coat: tint('#2a2c34', tod), legs: tint('#25272e', tod), skin: tint('#c8a088', tod), hair: tint('#e6e4de', tod), shirt: tint('#eeeeea', tod), tie: tint('#7a2a2a', tod), arm: 'paper' });
+      // 保镖（右，前装甲上）
+      figure(c, T.front[1] + Math.round(12 * s), T.deckY + Math.round(5 * s), Math.round(25 * s), { coat: tint('#3c3a36', tod), legs: tint('#2a2a2e', tod), skin: tint('#b08a70', tod), hair: tint('#2a2420', tod), shirt: tint('#d0d0cc', tod) });
+      crowdBig(c, -6, T.x0 - 2, yb - Math.round(2 * zt), Math.round(8 * zt + 2), 17 * zt, 21 * zt, 903, tod, cb, L);
+      crowdBig(c, T.x1 + Math.round(30 * s), w + 6, yb - Math.round(2 * zt), Math.round(8 * zt + 2), 17 * zt, 21 * zt, 904, tod, cb, L);
+      crowdBig(c, -6, w + 6, h + Math.round(3 * zt), Math.round(16 * zt + 4), 16 * zt, 22 * zt, 905, tod, { flags: 0.08, up: 0.12, back: 0.85 }, L);
+    } else {
+      const cbt = Object.assign({}, cb, { tri: 1, flags: 0.08 });
+      crowdBig(c, -4, w + 4, yGb + Math.round(10 * zt), Math.round(34 * zt + 8), 11 * zt, 14 * zt, 911, tod, cbt, L);
+      const TT = [{ x: 0.22, y: yGb + Math.round(30 * zt), d: -1, s: 0.66 }, { x: 0.8, y: yGb + Math.round(33 * zt), d: 1, s: 0.66 }, { x: 0.52, y: h - Math.round(8 * zt), d: -1, s: 1.0 }];
+      TT.forEach((tk, i) => {
+        if (i === 2) crowdBig(c, -4, w + 4, yGb + Math.round(42 * zt), Math.round(16 * zt + 6), 14 * zt, 17 * zt, 912, tod, cbt, L);
+        const s = tk.s * zt, T = tankBig(c, Math.round(w * tk.x), tk.y, tk.d, s, tod, {});
+        L.flags.push({ x: T.ax + 1, y: T.ay, k: 'tri', w: Math.round(15 * s) + 2, h: Math.round(10 * s) + 1, ph: i * 1.7 });
+        const r = rng(920 + i), H0 = 25 * s;
+        const pf = () => ({ coat: pick(r, fp.cloth), legs: pick(r, fp.legs), skin: pick(r, fp.skin), hair: pick(r, fp.hair) });
+        crewman(c, T, s, tod);
+        figure(c, T.tur[0] + (T.tur[1] - T.tur[0]) * (tk.d > 0 ? 0.25 : 0.7), T.turY + 1, H0, Object.assign(pf(), { arm: 'v' }));
+        figure(c, T.rear[0] + 4 * s, T.deckY, H0 * 0.9, Object.assign(pf(), { sit: tk.d, back: r() < 0.5 }));
+        figure(c, T.rear[1] - 3 * s, T.deckY, H0, Object.assign(pf(), { arm: 'up', side: -tk.d }));
+        figure(c, (T.front[0] + T.front[1]) / 2, T.deckY, H0 * 0.9, Object.assign(pf(), { sit: tk.d }));
+        // 正在往上爬的人
+        const cxl = tk.d > 0 ? T.x0 - 1 * s : T.x1 + 1 * s;
+        figure(c, cxl, tk.y - 9 * s, H0, Object.assign(pf(), { arm: 'up', side: tk.d, back: true }));
+      });
+      crowdBig(c, -6, w + 6, h + Math.round(3 * zt), Math.round(14 * zt + 4), 16 * zt, 22 * zt, 915, tod, { flags: 0.1, up: 0.2, back: 0.85, tri: 1 }, L);
+    }
+    L.flash = { x0: 4, x1: w - 4, y0: yGb + Math.round(4 * zt), y1: h - Math.round(8 * zt) };
+  },
+  anim(c, w, h, t, o) { const L = getLay(TANK, w, h, o); if (L) animCommon(c, w, h, t, o, L); },
+};
+
+Art.scene('wh', WH);
+Art.scene('title', TITLE);
+Art.scene('tank', TANK);
+})();

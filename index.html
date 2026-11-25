@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="1991 · 八一九">
+<meta name="theme-color" content="#07070a">
+<meta name="description" content="回合制像素策略游戏：1991年8月19日—21日，莫斯科。你将领导白宫的保卫者。">
+<title>1991 · 八一九</title>
+<style>
+/* 字体随游戏一起分发（SIL Open Font License 1.1，见 fonts/ 目录下的许可证） */
+@font-face { font-family: 'Fusion Pixel 12px Proportional SC'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/fusion-pixel-12px-proportional-sc.woff2') format('woff2'); }
+@font-face { font-family: 'Press Start 2P'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/PressStart2P-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Silkscreen'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url('fonts/Silkscreen-Regular.ttf') format('truetype'); }
+</style>
+<link rel="stylesheet" href="css/style.css?v=4">
+</head>
+<body>
+<div id="stage">
+
+  <!-- 标题 -->
+  <section id="s-title" class="screen">
+    <canvas id="title-cv" class="bgcv" width="320" height="180"></canvas>
+    <div class="title-shade"></div>
+    <div class="logo">
+      <div class="year">1991</div>
+      <div class="cn">八 · 一 · 九</div>
+      <div class="ru">ГКЧП · 19—21 АВГУСТА</div>
+    </div>
+    <div class="menu" id="title-menu"></div>
+    <div class="topbtns">
+      <div class="tbtn" id="t-sound">声音：关</div>
+      <div class="tbtn" id="t-full">全屏</div>
+      <div class="tbtn" id="t-crt">扫描线：开</div>
+    </div>
+    <div class="title-foot">
+      <div>回合制像素策略 · 原创同人作品</div>
+      <div class="hint">↑↓ 选择 · 回车 确认</div>
+    </div>
+  </section>
+
+  <!-- 开场 -->
+  <section id="s-intro" class="screen">
+    <canvas id="intro-cv" class="bgcv" width="320" height="180"></canvas>
+    <div class="intro-shade"></div>
+    <div class="intro-place" id="intro-place">莫斯科 · 1991</div>
+    <div class="intro-text" id="intro-text"></div>
+    <div class="intro-hint" id="intro-hint"></div>
+  </section>
+
+  <!-- 事件 -->
+  <section id="s-event" class="screen">
+    <div class="ev-left">
+      <canvas id="ev-cv" width="160" height="180"></canvas>
+      <div class="ev-place"><b id="ev-place1"></b><span id="ev-place2"></span></div>
+    </div>
+    <div class="ev-right">
+      <div class="ev-top">
+        <span class="phase" id="ev-phase"></span>
+        <span class="mini" id="ev-mini"></span>
+      </div>
+      <div class="ev-date" id="ev-date"></div>
+      <div class="ev-title" id="ev-title"></div>
+      <div class="ev-sub" id="ev-sub"></div>
+      <div class="ev-text" id="ev-text"></div>
+      <div class="ev-pre" id="ev-pre"></div>
+      <div class="ev-choices" id="ev-choices"></div>
+      <div class="ev-result" id="ev-result"></div>
+    </div>
+  </section>
+
+  <!-- 地图 -->
+  <section id="s-map" class="screen">
+    <div class="topbar">
+      <div class="datebox"><div class="d" id="m-date"></div><div class="w" id="m-when"></div></div>
+      <div class="stats" id="m-stats"></div>
+    </div>
+    <div class="timeline" id="m-timeline"></div>
+    <div class="mapwrap" id="mapwrap">
+      <canvas id="map-cv" width="420" height="260"></canvas>
+      <canvas id="units-cv" width="420" height="260"></canvas>
+      <div id="map-pts"></div>
+      <div class="legend">
+        <div><i class="sq ours"></i>支持白宫</div>
+        <div><i class="sq neu"></i>动摇</div>
+        <div><i class="sq theirs"></i>效忠委员会</div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="box forces" id="m-forces"></div>
+      <div class="box intel" id="m-intel"></div>
+      <div class="box card" id="m-card"></div>
+    </div>
+    <div class="bottombar">
+      <div class="log" id="m-log" title="点击查看完整记录"></div>
+      <div class="bbtn" id="b-menu">菜单<small>Esc</small></div>
+      <div class="bbtn" id="b-dec">总统令<small id="b-dec-n">D</small></div>
+      <div class="bbtn" id="b-chrono">纪年<small>C</small></div>
+      <div class="bbtn end" id="b-end">结束回合<small id="b-end-n">Enter</small></div>
+    </div>
+    <div class="toast hidden" id="toast"></div>
+  </section>
+
+  <!-- 结局 -->
+  <section id="s-end" class="screen">
+    <canvas id="end-cv" class="bgcv" width="320" height="180"></canvas>
+    <div class="end-shade"></div>
+    <div class="end-panel">
+      <div class="end-kind" id="end-kind"></div>
+      <div class="end-title" id="end-title"></div>
+      <div class="end-sub" id="end-sub"></div>
+      <div class="end-text" id="end-text"></div>
+      <div class="end-stats" id="end-stats"></div>
+      <div class="end-tags" id="end-tags"></div>
+      <div class="end-btns">
+        <div class="btn" id="e-again">再来一次</div>
+        <div class="btn" id="e-chrono">历史纪年</div>
+        <div class="btn" id="e-title">回到标题</div>
+      </div>
+    </div>
+  </section>
+
+  <div class="modal hidden" id="modal"><div class="mbox" id="mbox"></div></div>
+  <div class="scan"></div>
+</div>
+
+<script src="js/data.js?v=4"></script>
+<script src="js/data_gk.js?v=4"></script>
+<script src="js/core.js?v=4"></script>
+<script src="js/art.js?v=4"></script>
+<script src="js/art_wh.js?v=4"></script>
+<script src="js/art_city.js?v=4"></script>
+<script src="js/art_rooms.js?v=4"></script>
+<script src="js/art_faces_map.js?v=4"></script>
+<script src="js/audio.js?v=4"></script>
+<script src="js/game.js?v=4"></script>
+</body>
+</html>

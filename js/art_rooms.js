@@ -1,0 +1,1275 @@
+/* 1991 · 八一九 —— 室内与外景场景
+   tv     苏式公寓·电视《天鹅湖》（o.news → 新闻演播室）
+   press  紧急状态委员会记者会（中间人物双手颤抖、闪光灯）
+   phone  夜间办公桌·绿色台灯·三部电话轮流响铃
+   radio  小型广播间·开盘录音机·“直播中”红灯
+   mod    国防部会议室·地图·将军们·吊灯光锥·香烟烟雾
+   dacha  松林中的别墅·两辆黑色伏尔加·晨雾
+   foros  克里米亚福罗斯海岸·白色别墅·地平线上的军舰
+   全部为整数像素绘制；柔光只用低透明度叠加。 */
+(function () {
+'use strict';
+if (!window.Art) return;
+const { rng, mix, shade, R, P, bayer, grad, SKY, line, ellipse, fillEllipse, poly, digits } = Art.H;
+
+/* ---------------- 本地工具 ---------------- */
+function hash(n) { let x = Math.imul((n | 0) ^ 0x2545f491, 0x9e3779b1); x ^= x >>> 15; x = Math.imul(x, 0x85ebca77); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae3d); x ^= x >>> 16; return (x >>> 0) / 4294967296; }
+function hash2(a, b) { return hash(Math.imul(a | 0, 73856093) ^ Math.imul((b | 0) + 7, 19349663)); }
+function noise1(x, s) { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return hash2(i, s) * (1 - u) + hash2(i + 1, s) * u; }
+function noise2(x, y, s) {
+  const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy), o = s * 1013;
+  const a = hash2(i + o, j), b = hash2(i + 1 + o, j), d = hash2(i + o, j + 1), e = hash2(i + 1 + o, j + 1);
+  return (a * (1 - ux) + b * ux) * (1 - uy) + (d * (1 - ux) + e * ux) * uy;
+}
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+function A(c, a, x, y, w, h, col) { c.globalAlpha = a; R(c, x, y, w, h, col); c.globalAlpha = 1; }
+function blend(c, a, mode, fn) { const ga = c.globalAlpha, gm = c.globalCompositeOperation; c.globalAlpha = a; c.globalCompositeOperation = mode; fn(); c.globalAlpha = ga; c.globalCompositeOperation = gm; }
+function glow(c, cx, cy, rx, ry, col, a, n, mode) {
+  n = n || 4;
+  const n2 = Math.max(n, Math.round(Math.max(rx, ry) / 5)), a2 = a * n / n2;
+  blend(c, a2, mode || 'screen', () => { for (let i = 0; i < n2; i++) { const k = 1 - Math.pow(i / n2, 0.8); fillEllipse(c, cx, cy, Math.max(1, rx * k), Math.max(1, ry * k), col); } });
+}
+/* 抖动式柔光（只在 base 中用于大面积光池）：Bayer 量化成若干档透明度 */
+function dglow(c, cx, cy, rx, ry, col, a, pw, mode) {
+  const L = 8, buckets = [];
+  for (let i = 0; i <= L; i++) buckets.push([]);
+  pw = pw || 1.6;
+  const x0 = Math.floor(cx - rx), x1 = Math.ceil(cx + rx), y0 = Math.floor(cy - ry), y1 = Math.ceil(cy + ry);
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+    const dx = (x - cx) / rx, dy = (y - cy) / ry, d2 = dx * dx + dy * dy;
+    if (d2 >= 1) continue;
+    const f = Math.pow(1 - d2, pw), lv = Math.min(L, Math.floor(f * L + bayer(x, y)));
+    if (lv > 0) buckets[lv].push(x, y);
+  }
+  blend(c, 1, mode || 'screen', () => {
+    c.fillStyle = col;
+    for (let lv = 1; lv <= L; lv++) { const b = buckets[lv]; if (!b.length) continue; c.globalAlpha = a * lv / L; for (let i = 0; i < b.length; i += 2) c.fillRect(b[i], b[i + 1], 1, 1); }
+  });
+}
+function bmp(c, x, y, rows, pal) { for (let j = 0; j < rows.length; j++) { const r = rows[j]; for (let i = 0; i < r.length; i++) { const col = pal[r[i]]; if (col) P(c, x + i, y + j, col); } } }
+function wood(c, x, y, w, h, col, seed, vert) {
+  R(c, x, y, w, h, col);
+  const r = rng(seed || 7), d = shade(col, 0.8), l = shade(col, 1.16);
+  const n = Math.round((vert ? w : h) * 0.9) + 2;
+  for (let i = 0; i < n; i++) {
+    if (vert) { const xx = x + Math.floor(r() * w), y0 = y + Math.floor(r() * h), len = 3 + Math.floor(r() * h * 0.6); R(c, xx, y0, 1, Math.max(1, Math.min(len, y + h - y0)), r() < 0.65 ? d : l); }
+    else { const yy = y + Math.floor(r() * h), x0 = x + Math.floor(r() * w), len = 4 + Math.floor(r() * w * 0.5); R(c, x0, yy, Math.max(1, Math.min(len, x + w - x0)), 1, r() < 0.65 ? d : l); }
+  }
+}
+function vignette(c, w, h, s, n) {
+  n = n || 22; c.fillStyle = '#000';
+  for (let i = 0; i < n; i++) {
+    c.globalAlpha = s * Math.pow(1 - i / n, 2) * 0.5;
+    c.fillRect(i, 0, 1, h); c.fillRect(w - 1 - i, 0, 1, h); c.fillRect(0, i, w, 1); c.fillRect(0, h - 1 - i, w, 1);
+  }
+  c.globalAlpha = 1;
+}
+/* 一缕卷曲上升的烟（便宜：每帧 len 个像素） */
+function wisp(c, x0, y0, t, len, col, a, seed) {
+  c.fillStyle = col;
+  for (let j = 0; j < len; j++) {
+    const p = j / len;
+    const x = x0 + Math.sin(j * 0.17 - t * 1.6 + seed) * (0.4 + p * 5) + Math.sin(j * 0.05 - t * 0.5 + seed * 2) * p * 7;
+    if (p > 0.35 && noise1(j * 0.28 - t * 2.2, seed | 0) < (p - 0.3) * 1.1) continue;
+    c.globalAlpha = a * (1 - p) * (p < 0.08 ? p / 0.08 : 1);
+    c.fillRect(Math.round(x), Math.round(y0 - j), p > 0.45 ? 2 : 1, 1);
+  }
+  c.globalAlpha = 1;
+}
+const ROOMK = { dawn: 0.8, day: 1, dusk: 0.68, night: 0.5 };
+
+/* ======================================================================
+   1. TV —— 公寓清晨，电视里放《天鹅湖》
+   ====================================================================== */
+function tvLay(w, h) {
+  const wide = w >= 240, fy = Math.round(h * 0.72);
+  const tvW = 78, tvH = 56, tx = Math.round(w * (wide ? 0.6 : 0.62) - tvW / 2), ty = 58;
+  return { wide, fy, tvW, tvH, tx, ty,
+    win: { x: Math.round(w * 0.06), y: 18, w: wide ? 62 : 40, h: 80 },
+    s: { x: tx + 6, y: ty + 7, w: 47, h: 37 } };
+}
+function wallpaper(c, x0, y0, w, h, cols) {
+  R(c, x0, y0, w, h, cols[0]);
+  for (let x = 0; x < w; x++) { const m = x % 16; if (m === 0 || m === 2) R(c, x0 + x, y0, 1, h, cols[2]); }
+  const MA = ['..a..', '.aba.', 'ab.ba', '.aba.', '..a..', '..a..', '.a.a.'];
+  const MB = ['.a.', 'a.a', '.a.'];
+  for (let gy = 0, row = 0; gy < h + 12; gy += 11, row++) for (let gx = 0; gx < w + 16; gx += 16) {
+    if (row % 2 === 0) bmp(c, x0 + gx + 7, y0 + gy, MA, { a: cols[1], b: cols[3] });
+    else bmp(c, x0 + gx + 8, y0 + gy + 2, MB, { a: cols[1] });
+  }
+}
+function aptWindow(c, W, tod, k, fy, seed) {
+  const { x, y, w, h } = W, sk = SKY[tod] || SKY.dawn;
+  grad(c, x, y, w, h, sk);
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  if (tod === 'night') { const r = rng(seed + 3); for (let i = 0; i < w * h / 55; i++) P(c, x + r() * w, y + r() * h * 0.6, r() < 0.3 ? '#9a9eb8' : '#3a3e56'); }
+  if (tod === 'dawn' || tod === 'dusk') glow(c, x + w * 0.7, y + h + 4, w * 0.8, h * 0.45, '#e09858', 0.16, 4);
+  const r = rng(seed);
+  const bcol = tod === 'day' ? '#5c5f66' : tod === 'night' ? '#0b0c12' : tod === 'dusk' ? '#1a141a' : '#262230';
+  for (let pass = 0; pass < 2; pass++) {
+    let bx = x - 6 - pass * 5;
+    const col = pass ? bcol : mix(bcol, sk[sk.length - 2], 0.4), wcol = tod === 'day' ? shade(col, 0.82) : null;
+    while (bx < x + w) {
+      const bw = 7 + Math.floor(r() * 13), bh = (pass ? 6 : 16) + Math.floor(r() * (pass ? 16 : 22));
+      R(c, bx, y + h - bh, bw, bh, col);
+      for (let yy = y + h - bh + 2; yy < y + h - 1; yy += 3) for (let xx = bx + 1; xx < bx + bw - 1; xx += 2) {
+        const q = r();
+        if (wcol) { if (q < 0.4) P(c, xx, yy, wcol); }
+        else if (q < (tod === 'night' ? 0.16 : 0.08)) P(c, xx, yy, q < 0.04 ? '#e8c070' : '#a07840');
+      }
+      bx += bw + 1 + Math.floor(r() * 4);
+    }
+  }
+  c.restore();
+  // 窗框（白漆木）
+  const fc = shade('#b4b0a2', k * (tod === 'day' ? 0.95 : 0.72)), fd = shade(fc, 0.62), fl = shade(fc, 1.15);
+  R(c, x - 3, y - 3, w + 6, 3, fc); R(c, x - 3, y + h, w + 6, 2, fc); R(c, x - 3, y, 3, h, fc); R(c, x + w, y, 3, h, fc);
+  const mx = x + Math.floor(w / 2) - 1, ty = y + Math.round(h * 0.3);
+  R(c, mx, y, 2, h, fc); R(c, x, ty, w, 2, fc); R(c, x + Math.floor(w / 4), y, 1, ty - y, fc);
+  R(c, x, y, w, 1, fd); R(c, x, ty + 2, w, 1, fd); R(c, mx + 2, y, 1, h, fd); R(c, x, y, 1, h, fd);
+  R(c, mx - 1, y + Math.round(h * 0.62), 1, 3, fl); R(c, mx + 2, y + Math.round(h * 0.62), 1, 3, fl);
+  // 纱帘
+  c.fillStyle = shade('#e8e4d8', Math.max(0.6, k));
+  const tl = x + Math.round(w * 0.3), tr = x + Math.round(w * 0.64);
+  c.globalAlpha = 0.22;
+  for (let yy = y - 2; yy < y + h + 1; yy++) for (let xx = x - 2; xx < x + w + 2; xx++) {
+    if (xx >= tl && xx <= tr) continue;
+    if (((xx + yy) & 3) === 0 || ((xx - yy) & 3) === 0) c.fillRect(xx, yy, 1, 1);
+  }
+  c.globalAlpha = 0.08; c.fillRect(x - 2, y - 2, tl - x + 2, h + 3); c.fillRect(tr + 1, y - 2, x + w + 2 - tr, h + 3);
+  c.globalAlpha = 1;
+  // 厚窗帘 + 帘杆
+  const dc = shade('#4e2620', k), dw = w > 50 ? 12 : 9;
+  for (const side of [0, 1]) {
+    const xs = side ? x + w - 2 : x - dw - 1;
+    for (let i = 0; i < dw + 3; i++) {
+      const f = 0.6 + 0.42 * (0.5 + 0.5 * Math.sin(i * 1.3 + side * 1.7));
+      R(c, xs + i, y - 8, 1, fy - y + 7, shade(dc, f));
+    }
+    R(c, xs, fy - 2, dw + 3, 1, shade(dc, 0.5));
+  }
+  R(c, x - dw - 6, y - 9, w + 2 * dw + 12, 1, shade('#8a7448', k)); P(c, x - dw - 7, y - 9, shade('#b09a60', k)); P(c, x + w + dw + 6, y - 9, shade('#b09a60', k));
+  // 窗台 + 天竺葵
+  R(c, x - 6, y + h + 2, w + 12, 3, shade('#c4c0b2', k)); R(c, x - 6, y + h + 2, w + 12, 1, shade('#dedad0', k)); A(c, 0.4, x - 6, y + h + 5, w + 12, 2, '#000');
+  const px = x + Math.round(w * 0.24), py = y + h + 2, lr = rng(seed + 9);
+  for (let i = 0; i < 18; i++) {
+    const lx = px + Math.round((lr() - 0.5) * 15), ly = py - 9 - Math.round(lr() * 11);
+    line(c, px, py - 7, lx, ly, shade('#1a2a14', k));
+    fillEllipse(c, lx, ly, 2, 1, shade(lr() < 0.5 ? '#1c3418' : '#2c4a22', k));
+  }
+  for (let i = 0; i < 4; i++) { const fx = px + Math.round((lr() - 0.5) * 12), fy2 = py - 18 - Math.round(lr() * 5); R(c, fx - 1, fy2, 3, 2, shade('#9a2624', k)); P(c, fx, fy2 - 1, shade('#cc3c30', k)); }
+  poly(c, [[px - 4, py - 7], [px + 5, py - 7], [px + 4, py], [px - 3, py]], shade('#7a3a22', k)); R(c, px - 4, py - 8, 10, 1, shade('#a04c2a', k));
+  // 暖气片
+  const rx = x + Math.round(w * 0.12), rw = Math.round(w * 0.76), ry = y + h + 10, rh = fy - 8 - ry;
+  if (rh > 6) {
+    for (let i = 0; i < rw; i += 3) { R(c, rx + i, ry, 2, rh, shade('#8e8c84', k * 0.85)); R(c, rx + i, ry, 1, rh, shade('#aaa89e', k * 0.85)); }
+    R(c, rx - 2, ry + 2, rw + 4, 1, shade('#6a6862', k)); R(c, rx - 2, ry + rh - 3, rw + 4, 1, shade('#6a6862', k));
+    R(c, rx - 4, ry + rh - 3, 2, fy - ry - rh + 3, shade('#6a6862', k));
+  }
+}
+function stenka(c, x, y, w, yb, k, seed) {
+  const wc = shade('#3e2414', k), wl = shade('#5e3a22', k), wd = shade('#1e1008', k);
+  A(c, 0.45, x - 4, y + 3, 4, yb - y - 3, '#000');
+  wood(c, x, y, w, yb - y, wc, seed, true);
+  R(c, x, y, w, 2, wl); R(c, x, y, 1, yb - y, wl); R(c, x, yb - 1, w, 1, wd);
+  const gx = x + 4, gy = y + 6, gw = w - 6, gh = 54, r = rng(seed);
+  R(c, gx, gy, gw, gh, shade('#120c0a', k)); R(c, gx - 1, gy - 1, gw + 1, 1, wd);
+  for (const sy of [gy + 17, gy + 34]) {
+    R(c, gx, sy, gw, 1, shade('#5a5a60', k));
+    for (let xx = gx + 2; xx < gx + gw - 3; xx += 4 + Math.floor(r() * 3)) {
+      const g2 = 4 + Math.floor(r() * 6);
+      R(c, xx, sy - g2, 2, g2, shade('#343a44', k)); P(c, xx, sy - g2, shade('#a4aec0', k)); P(c, xx + 1, sy - g2 + 2, shade('#6a7484', k));
+    }
+  }
+  const bc = ['#5a2a24', '#2a3a4a', '#4a4a2a', '#3a2a3a', '#6a5a3a', '#2a4a3a', '#6a6450'];
+  for (let xx = gx + 1; xx < gx + gw - 2;) {
+    const bw = 2 + Math.floor(r() * 3), bh = 11 + Math.floor(r() * 6), col = shade(bc[Math.floor(r() * bc.length)], k * 0.8);
+    R(c, xx, gy + gh - bh, bw, bh, col); R(c, xx, gy + gh - bh + 3, bw, 1, shade(col, 1.4));
+    xx += bw + (r() < 0.15 ? 1 : 0);
+  }
+  R(c, gx + Math.floor(gw / 2), gy, 1, gh, wc);
+  blend(c, 0.14, 'screen', () => { line(c, gx + 2, gy + gh - 4, gx + 16, gy + 2, '#8aa0e0'); line(c, gx + 5, gy + gh - 4, gx + 19, gy + 2, '#8aa0e0'); line(c, gx + gw / 2 + 3, gy + gh - 4, gx + gw / 2 + 17, gy + 2, '#8aa0e0'); });
+  const ly = gy + gh + 4, dw2 = Math.floor((w - 6) / 2) - 2;
+  for (let i = 0; i < 2; i++) {
+    const dx = x + 4 + i * (dw2 + 2);
+    R(c, dx, ly, dw2, yb - ly - 4, shade('#4a2c18', k)); R(c, dx, ly, dw2, 1, wl); R(c, dx, yb - 5, dw2, 1, wd);
+    R(c, dx + (i ? 2 : dw2 - 3), ly + 10, 1, 4, shade('#b09060', k));
+  }
+}
+function tvTable(c, L, k) {
+  const { tx, ty, tvW, tvH } = L, y0 = ty + tvH, x0 = tx - 6, x1 = tx + tvW + 6, legY = L.fy + 14;
+  const wc = shade('#4a2c18', k), wd = shade('#26160a', k), wl = shade('#6a4428', k);
+  A(c, 0.35, x0 - 2, legY - 1, x1 - x0 + 4, 3, '#000');
+  line(c, x0 + 9, y0 + 3, x0 + 7, legY - 5, wd, 2); line(c, x1 - 9, y0 + 3, x1 - 7, legY - 5, wd, 2);
+  R(c, x0 + 6, y0 + 15, x1 - x0 - 12, 2, wd);
+  line(c, x0 + 4, y0 + 3, x0 + 1, legY, wc, 2); line(c, x1 - 4, y0 + 3, x1 - 1, legY, wc, 2);
+  R(c, x0, legY - 1, 2, 2, shade('#9a8048', k)); R(c, x1 - 2, legY - 1, 2, 2, shade('#9a8048', k));
+  wood(c, x0, y0, x1 - x0, 4, wc, 3); R(c, x0, y0, x1 - x0, 1, wl); R(c, x0, y0 + 3, x1 - x0, 1, wd);
+  const dc = shade('#d0c8b4', k);
+  for (let x = tx + 4; x < tx + tvW - 4; x++) {
+    const i = x - tx, d = 3 + Math.round(1.5 + 1.5 * Math.cos(i * Math.PI / 4));
+    for (let j = 0; j < d; j++) if ((i + j) % 2 === 0 || j === 0 || j === d - 1) P(c, x, y0 + j, dc);
+  }
+}
+function tvSet(c, L, k) {
+  const { tx, ty, tvW, tvH, s } = L;
+  const wc = shade('#5a3420', k), wd = shade('#2c180c', k), wl = shade('#80522e', k);
+  A(c, 0.45, tx + 3, ty + 2, tvW, tvH, '#000');
+  wood(c, tx, ty, tvW, tvH, wc, 11);
+  R(c, tx + 1, ty, tvW - 2, 1, wl); R(c, tx, ty + 1, 1, tvH - 2, shade(wc, 1.12)); R(c, tx + tvW - 1, ty + 1, 1, tvH - 2, wd); R(c, tx + 1, ty + tvH - 1, tvW - 2, 1, wd);
+  const pc = shade('#2a2522', k), pl = shade('#433c36', k);
+  R(c, s.x - 4, s.y - 4, s.w + 8, s.h + 8, pc); R(c, s.x - 4, s.y - 4, s.w + 8, 1, pl); R(c, s.x - 4, s.y - 4, 1, s.h + 8, pl);
+  R(c, s.x - 1, s.y - 1, s.w + 2, s.h + 2, '#030405');
+  const px = s.x + s.w + 5, pw = tx + tvW - 4 - px, py = ty + 4, ph = tvH - 12;
+  R(c, px, py, pw, ph, shade('#1e1a17', k)); R(c, px, py, pw, 1, pl);
+  const kx = px + Math.floor(pw / 2), ky = py + 9;
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; P(c, kx + Math.round(Math.cos(a) * 6.5), ky + Math.round(Math.sin(a) * 6.5), shade('#9a927e', k)); }
+  fillEllipse(c, kx, ky, 4, 4, shade('#0e0c0b', k)); R(c, kx - 1, ky - 4, 2, 9, shade('#3a3430', k)); P(c, kx - 1, ky - 4, shade('#6a625a', k));
+  for (const d of [-4, 3]) { fillEllipse(c, kx + d, py + 21, 2, 2, shade('#2c2724', k)); P(c, kx + d - 1, py + 20, shade('#6a625a', k)); }
+  for (let yy = py + 26; yy < py + ph - 2; yy += 2) R(c, px + 2, yy, pw - 4, 1, shade('#0a0908', k));
+  const by = s.y + s.h + 6;
+  for (let i = 0; i < 6; i++) { R(c, s.x + i * 5, by, 4, 2, shade('#b4ac94', k)); R(c, s.x + i * 5, by + 2, 4, 1, shade('#4a443c', k)); }
+  R(c, s.x + s.w - 12, by, 11, 2, shade('#b09450', k));
+  P(c, px + 2, by, '#c03020');
+  // 顶上的钩花垫 + 小花瓶
+  const lc = shade('#d4ccb8', k);
+  for (let xx = tx + 8; xx < tx + 42; xx++) { const d = 2 + Math.round(1 + Math.cos((xx - tx) * Math.PI / 3)); for (let j = 0; j < d; j++) if (j === 0 || ((xx + j) & 1) === 0 || j === d - 1) P(c, xx, ty - 1 + j, lc); }
+  const vx = tx + 20, st = shade('#7a6a40', k), fl = shade('#a89058', k);
+  line(c, vx, ty - 10, vx - 3, ty - 18, st); line(c, vx, ty - 10, vx + 2, ty - 19, st); line(c, vx, ty - 10, vx + 5, ty - 16, st);
+  P(c, vx - 3, ty - 19, fl); P(c, vx + 2, ty - 20, fl); P(c, vx + 5, ty - 17, fl); P(c, vx - 4, ty - 18, fl);
+  R(c, vx - 2, ty - 8, 5, 7, shade('#6a7c98', k)); R(c, vx - 1, ty - 10, 3, 2, shade('#6a7c98', k)); R(c, vx - 2, ty - 8, 1, 6, shade('#9aacc4', k));
+  // 兔耳天线
+  const ax = tx + tvW - 20, ay = ty;
+  line(c, ax - 1, ay - 3, ax - 15, ay - 32, shade('#9a9a9e', k)); line(c, ax + 1, ay - 3, ax + 12, ay - 34, shade('#9a9a9e', k));
+  P(c, ax - 15, ay - 33, shade('#c8c8cc', k)); P(c, ax + 12, ay - 35, shade('#c8c8cc', k));
+  R(c, ax - 5, ay - 3, 11, 3, shade('#24201c', k)); R(c, ax - 5, ay - 3, 11, 1, pl);
+}
+function armchair(c, x, y, k, h) {
+  const fab = shade('#4e2c26', k), fabD = shade('#2c1814', k), fabL = shade('#6a3e34', k), wd = shade('#5a3a22', k), W2 = 54;
+  R(c, x - 7, y + 24, 9, h - y - 24, fabD); R(c, x + W2 - 2, y + 24, 9, h - y - 24, fabD);
+  R(c, x - 8, y + 22, 11, 3, wd); R(c, x + W2 - 3, y + 22, 11, 3, wd);
+  R(c, x - 8, y + 22, 11, 1, shade('#7a5434', k)); R(c, x + W2 - 3, y + 22, 11, 1, shade('#7a5434', k));
+  R(c, x, y + 4, W2, h - y - 4, fab); R(c, x + 2, y + 1, W2 - 4, 3, fab); R(c, x + 5, y, W2 - 10, 1, fabL);
+  for (let yy = y + 2; yy < h; yy += 4) for (let xx = x + 2 + ((yy >> 2) & 1) * 2; xx < x + W2 - 1; xx += 4) P(c, xx, yy, fabL);
+  for (let yy = y + 14; yy < h; yy++) for (let xx = x; xx < x + W2; xx++) if ((yy - y - 14) / (h - y - 14) * 0.85 > bayer(xx, yy)) P(c, xx, yy, fabD);
+  R(c, x, y + 4, 1, h - y - 4, fabD);
+  for (const sx of [x + 17, x + 36]) { R(c, sx, y + 12, 1, h - y - 12, fabD); R(c, sx + 1, y + 12, 1, h - y - 12, fabL); }
+  R(c, x + W2 - 1, y + 3, 1, h - y - 3, shade('#5a6aa8', k)); R(c, x + W2 - 4, y + 1, 2, 1, shade('#5a6aa8', k));
+  const ax = x + 12, aw = W2 - 24, lc = shade('#cfc8b8', k);
+  for (let yy = y - 1; yy < y + 10; yy++) for (let xx = ax; xx < ax + aw; xx++) {
+    const d = yy - y, edge = 7 + Math.round(1.5 * Math.cos((xx - ax) * Math.PI / 3));
+    if (d > edge) continue;
+    if (d === edge || d < 1 || ((xx + yy) & 1) === 0) P(c, xx, yy, lc);
+  }
+}
+function scrCorners(c, s, col) {
+  c.fillStyle = col;
+  [[s.x, s.y, 1, 1], [s.x + s.w - 1, s.y, -1, 1], [s.x, s.y + s.h - 1, 1, -1], [s.x + s.w - 1, s.y + s.h - 1, -1, -1]].forEach(q => {
+    c.fillRect(q[0], q[1], 1, 1); c.fillRect(q[0] + q[2], q[1], 1, 1); c.fillRect(q[0], q[1] + q[3], 1, 1);
+  });
+}
+function swanBase(c, s) {
+  const st = s.y + s.h - 11;
+  grad(c, s.x, s.y, s.w, st - s.y, ['#040818', '#0a1434', '#162a5e', '#26427e']);
+  const mx = s.x + s.w - 13, my = s.y + 9;
+  glow(c, mx, my, 8, 8, '#5070c0', 0.35, 3);
+  fillEllipse(c, mx, my, 2, 2, '#c4d0f0');
+  for (let x = s.x; x < s.x + s.w; x++) {
+    const e = Math.abs((x - s.x) / s.w - 0.5) * 2, hh = Math.round((2 + noise1(x * 0.4, 9) * 7) * (0.25 + e * 1.1));
+    R(c, x, st - 6 - hh, 1, hh, '#0a1430');
+  }
+  R(c, s.x, st - 6, s.w, 6, '#1c346c');
+  for (let i = 0; i < 9; i++) R(c, s.x + 3 + ((i * 11) % (s.w - 8)), st - 5 + (i % 4), 3 + (i % 3), 1, '#3e5ea6');
+  R(c, mx - 1, st - 5, 3, 1, '#8aa0dc'); P(c, mx, st - 3, '#6a84c8');
+  grad(c, s.x, st, s.w, s.y + s.h - st, ['#20346a', '#3a5898', '#2c467e']);
+  glow(c, s.x + s.w / 2, st + 6, 18, 4, '#7090d8', 0.4, 3);
+  R(c, s.x, s.y, 3, s.h, '#050a1a'); R(c, s.x + s.w - 3, s.y, 3, s.h, '#050a1a');
+  R(c, s.x + 1, s.y, 1, s.h, '#0a1230'); R(c, s.x + s.w - 2, s.y, 1, s.h, '#0a1230');
+  R(c, s.x, s.y, s.w, 2, '#070d24');
+  scrCorners(c, s, '#030405');
+}
+function newsBase(c, s) {
+  grad(c, s.x, s.y, s.w, s.h, ['#081630', '#0e2652', '#123060', '#0a1c40']);
+  [[9, 9, 7, 4], [6, 6, 4, 2], [14, 18, 3, 5], [27, 7, 5, 3], [37, 8, 9, 4], [28, 17, 4, 5], [42, 21, 3, 2]].forEach(b => fillEllipse(c, s.x + b[0], s.y + b[1], b[2], b[3], '#285894'));
+  for (let x = s.x + 3; x < s.x + s.w; x += 6) for (let y = s.y; y < s.y + s.h; y += 2) P(c, x, y, '#1c3c70');
+  for (let y = s.y + 4; y < s.y + s.h; y += 6) for (let x = s.x; x < s.x + s.w; x += 2) P(c, x, y, '#1c3c70');
+  glow(c, s.x + s.w / 2, s.y + 16, 18, 14, '#4a7ac0', 0.25, 3);
+  // 女播音员（“时间”节目）：齐肩发、深色外套、浅色衬衫领
+  const ax = s.x + Math.floor(s.w / 2), hy = s.y + 9, skin = '#d4a688', skinD = '#a47860', hair = '#5a3c28', hairD = '#3e2818';
+  R(c, ax - 5, hy - 1, 11, 12, hair); R(c, ax - 5, hy + 8, 2, 4, hairD); R(c, ax + 4, hy + 8, 2, 4, hairD);
+  poly(c, [[ax - 3, hy + 9], [ax + 4, hy + 9], [ax + 10, hy + 12], [ax + 11, s.y + 29], [ax - 10, s.y + 29], [ax - 9, hy + 12]], '#22242e');
+  line(c, ax - 2, hy + 10, ax - 4, hy + 18, '#363a48'); line(c, ax + 2, hy + 10, ax + 4, hy + 18, '#363a48');
+  poly(c, [[ax - 2, hy + 9], [ax + 3, hy + 9], [ax, hy + 14]], '#e4e2dc');
+  R(c, ax - 1, hy + 8, 3, 1, skinD);
+  R(c, ax - 3, hy + 1, 7, 7, skin); R(c, ax + 3, hy + 2, 1, 5, skinD); R(c, ax - 2, hy + 7, 5, 1, skinD);
+  R(c, ax - 4, hy - 1, 9, 3, hair); R(c, ax - 3, hy - 2, 7, 1, hair); P(c, ax - 3, hy + 2, hair); P(c, ax + 1, hy + 1, hairD);
+  R(c, ax - 5, hy + 2, 2, 8, hair); R(c, ax + 4, hy + 2, 2, 8, hair); P(c, ax - 2, hy - 1, '#7a5a3c');
+  P(c, ax - 2, hy + 3, '#2a1a14'); P(c, ax + 2, hy + 3, '#2a1a14'); P(c, ax, hy + 4, skinD);
+  R(c, ax - 1, hy + 6, 3, 1, '#9a5a50');
+  R(c, s.x, s.y + 27, s.w, s.h - 27, '#34446a'); R(c, s.x, s.y + 27, s.w, 1, '#7a8aac');
+  R(c, ax - 6, s.y + 26, 12, 2, '#e0e4e8'); R(c, ax - 9, s.y + 26, 3, 2, skin); R(c, ax + 6, s.y + 26, 3, 2, skin);
+  scrCorners(c, s, '#030405');
+}
+
+Art.scene('tv', {
+  base(c, w, h, o) {
+    const tod = o.tod || 'dawn', k = ROOMK[tod] || 0.8, L = tvLay(w, h), fy = L.fy, sh = col => shade(col, k);
+    wallpaper(c, 0, 0, w, fy, [sh('#3c3826'), sh('#4e4832'), sh('#33301f'), sh('#6a5c3c')]);
+    for (let i = 0; i < 12; i++) A(c, 0.05, 0, 0, w, 12 - i, '#000');
+    aptWindow(c, L.win, tod, k, fy, 31);
+    // 地板（木条）+ 踢脚线
+    R(c, 0, fy, w, h - fy, sh('#2c1c12'));
+    for (let y = fy, g = 3, i = 0; y < h; i++) {
+      const y2 = Math.min(h, y + g);
+      R(c, 0, y2 - 1, w, 1, sh('#1c1008'));
+      if (i % 2) A(c, 0.05, 0, y, w, y2 - y - 1, '#fff');
+      for (let x = Math.floor(hash(i) * 40); x < w; x += 44 + g * 3) R(c, x, y, 1, y2 - y, sh('#1c1008'));
+      y = y2; g += 1;
+    }
+    R(c, 0, fy - 4, w, 4, sh('#2a1a10')); R(c, 0, fy - 4, w, 1, sh('#4a3020'));
+    // 地毯
+    const rc = L.tx + L.tvW / 2 - (L.wide ? 40 : 0), ry = fy + 9;
+    poly(c, [[rc - 62, ry], [rc + 62, ry], [rc + 96, h + 1], [rc - 96, h + 1]], sh('#2c1218'));
+    poly(c, [[rc - 58, ry + 2], [rc + 58, ry + 2], [rc + 90, h + 1], [rc - 90, h + 1]], sh('#5a1c18'));
+    poly(c, [[rc - 51, ry + 6], [rc + 51, ry + 6], [rc + 80, h + 1], [rc - 80, h + 1]], sh('#33182a'));
+    poly(c, [[rc - 48, ry + 8], [rc + 48, ry + 8], [rc + 76, h + 1], [rc - 76, h + 1]], sh('#5e2018'));
+    poly(c, [[rc, ry + 12], [rc + 34, ry + 26], [rc, h + 12], [rc - 34, ry + 26]], sh('#33182a'));
+    poly(c, [[rc, ry + 16], [rc + 22, ry + 26], [rc, h], [rc - 22, ry + 26]], sh('#7a4a26'));
+    for (let x = rc - 56; x < rc + 56; x += 3) P(c, x, ry + 4, sh('#8a5a30'));
+    // 窗光落在地板上
+    const W = L.win;
+    if (tod !== 'night') blend(c, tod === 'day' ? 0.07 : 0.09, 'screen', () => poly(c, [[W.x + 3, fy], [W.x + W.w - 3, fy], [W.x + W.w + 44, h], [W.x + 22, h]], tod === 'day' ? '#a0a8b4' : '#d08850'));
+    else blend(c, 0.05, 'screen', () => poly(c, [[W.x + 3, fy], [W.x + W.w - 3, fy], [W.x + W.w + 44, h], [W.x + 22, h]], '#4a60a0'));
+    if (L.wide) stenka(c, L.tx + L.tvW + 14, 24, w - (L.tx + L.tvW + 14) + 4, fy + 6, k, 41);
+    tvTable(c, L, k);
+    tvSet(c, L, k);
+    if (L.wide) armchair(c, L.tx - 66, 122, k, h);
+    // 环境光：窗边暖光 + 电视蓝光
+    glow(c, W.x + W.w / 2, W.y + W.h / 2, W.w * 0.9, W.h * 0.6, tod === 'night' ? '#304070' : '#b07050', 0.06, 4);
+    const s = L.s;
+    glow(c, s.x + s.w / 2, s.y + s.h / 2 + 8, 118, 80, '#2a48a8', tod === 'night' ? 0.1 : 0.065, 5);
+    glow(c, s.x + s.w / 2, fy + 14, 50, 8, '#3a58b8', 0.06, 3);
+    vignette(c, w, h, 0.9, 26);
+    if (o.news) newsBase(c, s); else swanBase(c, s);
+  },
+  anim(c, w, h, t, o) {
+    const L = tvLay(w, h), s = L.s;
+    const fl = 0.5 + 0.5 * Math.sin(t * 31) * Math.sin(t * 7.7 + 1);
+    if (o.news) {
+      const ax = s.x + Math.floor(s.w / 2), hy = s.y + 9;
+      if (hash(Math.floor(t * 7)) > 0.45) { R(c, ax - 1, hy + 6, 3, 1, '#3a1a16'); P(c, ax, hy + 7, '#5a2e26'); }
+      if ((t % 4.3) < 0.14) { P(c, ax - 2, hy + 3, '#d4a688'); P(c, ax + 2, hy + 3, '#d4a688'); }
+      if (Math.floor(t * 0.5) % 3 === 0) R(c, ax - 9 + (Math.floor(t * 3) % 2), s.y + 26, 3, 2, '#d4a688');
+    } else {
+      // 四只小天鹅：手挽手横移，脚步交替，同步甩头
+      const fb = s.y + s.h - 4, gx = s.x + Math.round(s.w / 2 + Math.sin(t * 0.9) * 8) - 12;
+      const step = Math.floor(t * 4) % 2, tilt = Math.floor(t * 2) % 2 ? 1 : -1, y = fb - 7 - (step ? 0 : 1);
+      const W = '#e6eeff', S = '#a4b2dc';
+      c.globalAlpha = 0.5; R(c, gx - 1, fb + 1, 25, 1, '#0e1a40'); c.globalAlpha = 1;
+      R(c, gx, y + 1, 23, 1, W);
+      for (let i = 0; i < 4; i++) {
+        const x = gx + i * 6;
+        P(c, x + 2 + tilt, y, W);
+        P(c, x + 2, y + 2, W); R(c, x + 1, y + 3, 3, 1, W); R(c, x, y + 4, 5, 1, W); R(c, x + 1, y + 5, 3, 1, S);
+        if (step) { R(c, x + 1, y + 5, 1, fb - y - 4, W); R(c, x + 3, y + 5, 1, 2, W); P(c, x + 4, y + 6, W); }
+        else { R(c, x + 1, y + 5, 1, fb - y - 4, W); R(c, x + 3, y + 5, 1, fb - y - 4, W); }
+      }
+    }
+    for (let y = s.y + 1; y < s.y + s.h; y += 2) A(c, 0.2, s.x, y, s.w, 1, '#000');
+    A(c, 0.025 + 0.05 * fl, s.x, s.y, s.w, s.h, '#cfe0ff');
+    const rb = Math.floor((t * 9) % (s.h + 10)) - 5;
+    if (rb > 0 && rb < s.h - 3) A(c, 0.05, s.x, s.y + rb, s.w, 3, '#ffffff');
+    A(c, 0.1, s.x + 2, s.y + 2, 9, 1, '#ffffff'); A(c, 0.07, s.x + 2, s.y + 3, 1, 5, '#ffffff');
+    scrCorners(c, s, '#030405');
+    glow(c, s.x + s.w / 2, s.y + s.h / 2 + 10, 90, 64, '#2a4aa0', 0.012 + 0.03 * fl, 2);
+  },
+});
+
+/* ======================================================================
+   2. PRESS —— 紧急状态委员会记者会
+   ====================================================================== */
+function pressLay(w) {
+  const sp = Math.min(56, Math.floor((w - 20) / 5)), cx = Math.round(w / 2);
+  return { sp, cx, ty: 104, xs: [0, 1, 2, 3, 4].map(i => cx + (i - 2) * sp) };
+}
+/* 左→右（据俄文维基等资料）：季贾科夫、斯塔罗杜布采夫、普戈（灰发、眼镜）、亚纳耶夫（深色头发，手在抖）、巴克拉诺夫；全部深色西装，无勋章 */
+const OFFICIALS = [
+  { hair: '#b0aea8', dh: 0, tie: '#302a2a', bald: 1, gl: 0 },
+  { hair: '#5e5a54', dh: 1, tie: '#2a2a30', bald: 0, gl: 0 },
+  { hair: '#a8a6a0', dh: -1, tie: '#2a2a3a', bald: 0, gl: 1 },
+  { hair: '#3a302a', dh: 0, tie: '#3a2a2e', bald: 0, gl: 0 },
+  { hair: '#8e8c86', dh: 2, tie: '#26282e', bald: 0, gl: 0 },
+];
+const YI = 3; // 亚纳耶夫的位置
+const SUIT = '#16181f', SKIN = '#c49676', SKIND = '#946a52', SHIRT = '#d4d4cc';
+function official(c, x, ty, p) {
+  const top = ty - 31 + p.dh, suitL = '#2c303c', skinL = '#dcae8c';
+  poly(c, [[x - 4, top + 9], [x + 5, top + 9], [x + 10, top + 12], [x + 11, ty + 1], [x - 10, ty + 1], [x - 9, top + 12]], SUIT);
+  line(c, x - 4, top + 9, x - 9, top + 12, suitL); line(c, x + 4, top + 9, x + 9, top + 12, suitL);
+  line(c, x - 2, top + 10, x - 4, top + 19, suitL); line(c, x + 2, top + 10, x + 4, top + 19, suitL);
+  poly(c, [[x - 2, top + 9], [x + 3, top + 9], [x, top + 17]], SHIRT);
+  R(c, x, top + 10, 1, 7, p.tie);
+  R(c, x - 1, top + 8, 3, 1, SKIND);
+  R(c, x - 3, top, 7, 8, SKIN); R(c, x + 3, top + 1, 1, 6, SKIND); R(c, x - 2, top + 7, 5, 1, SKIND); R(c, x - 2, top + 1, 2, 1, skinL);
+  R(c, x - 4, top + 3, 1, 2, SKIND); R(c, x + 4, top + 3, 1, 2, SKIND);
+  if (p.bald) { R(c, x - 4, top + 1, 1, 2, p.hair); R(c, x + 4, top + 1, 1, 2, p.hair); P(c, x - 3, top + 1, p.hair); P(c, x + 3, top + 1, p.hair); }
+  else { R(c, x - 3, top - 1, 7, 2, p.hair); R(c, x - 4, top, 1, 3, p.hair); R(c, x + 4, top, 1, 3, p.hair); P(c, x + 2, top + 1, p.hair); }
+  P(c, x - 2, top + 3, '#2a1c16'); P(c, x + 2, top + 3, '#2a1c16');
+  if (p.gl) { R(c, x - 3, top + 3, 7, 1, '#1e1a18'); P(c, x - 2, top + 3, '#7a8088'); P(c, x + 2, top + 3, '#7a8088'); }
+  P(c, x, top + 4, SKIND); R(c, x - 1, top + 6, 3, 1, '#7a4c3c');
+  return top;
+}
+const _pressCrowd = {};
+function pressCrowd(w, h) {
+  const key = w + 'x' + h; if (_pressCrowd[key]) return _pressCrowd[key];
+  const r = rng(4242), out = [];
+  for (let row = 0; row < 2; row++) {
+    const n = Math.max(4, Math.round(w / (row ? 30 : 22))), s = row ? 1.25 : 1;
+    for (let i = 0; i < n; i++) {
+      const x = Math.round((i + 0.5) * w / n + (r() - 0.5) * 10), hy = (row ? h - 14 : 140) + Math.round(r() * 5);
+      const q = r(), kind = (row === 1 && i === 1 && w >= 240) ? 'tv' : q < 0.22 ? 'raise' : q < (row ? 0.5 : 0.7) ? 'cam' : 'head';
+      const hr = Math.round(6 * s), vr = Math.round(7 * s);
+      const cx = kind === 'raise' ? x + Math.round((r() - 0.5) * 6) : x, cy = kind === 'raise' ? hy - Math.round(17 * s) : hy;
+      out.push({ x, hy, s, hr, vr, kind, cx, cy, fx: kind === 'raise' ? cx + 1 : x + 1, fy: kind === 'raise' ? cy - 7 : hy - vr - 3 });
+    }
+  }
+  out.sort((a, b) => a.hy - b.hy);
+  return (_pressCrowd[key] = out);
+}
+function journalist(c, j) {
+  const { x, hy, s, hr, vr } = j, B = '#040407', Hd = '#08080d', rim = '#30344c', CB = '#121218';
+  fillEllipse(c, x, hy + Math.round(20 * s), Math.round(16 * s), Math.round(12 * s), B);
+  if (j.kind === 'cam') {
+    line(c, x - hr, hy + 7, x - hr - 4, hy + 2, B, 3); line(c, x + hr, hy + 7, x + hr + 4, hy + 2, B, 3);
+    R(c, x - hr - 3, hy - 2, hr * 2 + 6, 5, CB); R(c, x - hr - 3, hy - 2, hr * 2 + 6, 1, '#2c2c38');
+    P(c, x - hr - 5, hy + 1, rim); P(c, x + hr + 5, hy + 1, rim);
+  } else if (j.kind === 'raise') {
+    line(c, x - 6, hy + 8, j.cx - 4, j.cy + 3, B, 2); line(c, x + 6, hy + 8, j.cx + 4, j.cy + 3, B, 2);
+  }
+  fillEllipse(c, x, hy, hr, vr, Hd);
+  for (let i = -hr + 2; i <= hr - 2; i++) P(c, x + i, hy - Math.round(vr * Math.sqrt(1 - (i * i) / (hr * hr))) + 1, rim);
+  P(c, x - hr, hy + 1, rim); P(c, x + hr, hy + 1, rim);
+  if (j.kind === 'cam' || j.kind === 'raise') {
+    const fx = j.fx, fy = j.fy;
+    if (j.kind === 'raise') {
+      const { cx, cy } = j;
+      R(c, cx - 5, cy - 3, 11, 7, CB); R(c, cx - 5, cy - 3, 11, 1, '#2c2c38');
+      R(c, cx - 7, cy, 2, 3, '#2a1e1a'); R(c, cx + 6, cy, 2, 3, '#2a1e1a');
+    }
+    R(c, fx - 3, fy - 1, 6, 5, '#1a1a20'); R(c, fx - 2, fy, 4, 2, '#4a4a52'); R(c, fx - 1, fy + 4, 2, 2, '#1a1a20');
+  } else if (j.kind === 'tv') {
+    R(c, x - 4, hy - 12, 23, 9, '#15151b'); R(c, x - 4, hy - 12, 23, 1, '#2c2c36'); R(c, x + 13, hy - 14, 7, 12, '#1e1e26'); R(c, x + 13, hy - 14, 7, 1, '#34343e');
+    R(c, x - 9, hy - 10, 5, 6, '#0a0a0e'); line(c, x + 2, hy - 13, x + 8, hy - 16, '#1a1a20', 2);
+  }
+}
+Art.scene('press', {
+  base(c, w, h) {
+    const L = pressLay(w), cx = L.cx, ty = L.ty;
+    grad(c, 0, 0, w, ty + 4, ['#07080e', '#0d1019', '#141926', '#1a2030']);
+    for (let x = 0; x < w; x++) {
+      const f = Math.sin(x * 0.42 + Math.sin(x * 0.07) * 2);
+      if (f < -0.4) A(c, 0.04 + 0.14 * (-f - 0.4) / 0.6, x, 0, 1, ty + 4, '#000'); else if (f > 0.75) A(c, 0.05, x, 0, 1, ty + 4, '#8890a8');
+    }
+    dglow(c, cx, 74, Math.min(w * 0.55, 160), 50, '#4a5878', 0.3, 1.5);
+    R(c, 0, 0, w, 3, '#05070f'); for (let x = 0; x < w; x += 7) R(c, x, 3, 4, 1, '#0b1024');
+    for (let i = 0; i < 8; i++) A(c, 0.07, 0, 0, w, 8 - i, '#000');
+    // 背景上的人影
+    L.xs.forEach(x => { c.globalAlpha = 0.22; fillEllipse(c, x + 4, ty - 14, 13, 16, '#000'); c.globalAlpha = 1; });
+    const tops = L.xs.map((x, i) => official(c, x, ty, OFFICIALS[i]));
+    // 桌上：文件、袖子、手（中间人物的手在 anim 中画）、麦克风、矿泉水
+    L.xs.forEach((x, i) => {
+      R(c, x - 8, ty - 1, 16, 1, '#ecece4');
+      R(c, x - 10, ty - 4, 4, 4, SUIT); R(c, x + 7, ty - 4, 4, 4, SUIT);
+      if (i !== YI) { R(c, x - 6, ty - 2, 4, 2, SKIN); R(c, x + 3, ty - 2, 4, 2, SKIN); P(c, x - 6, ty - 1, SHIRT); P(c, x + 6, ty - 1, SHIRT); }
+      if (i === YI) {
+        // 一束普通的黑色话筒（无台标、无颜色）
+        for (let m = 0; m < 4; m++) {
+          const bx = x - 2 + m, hx = x - 5 + m * 3 + (m > 1 ? 1 : 0), hy = tops[i] + 10 + (m % 2) * 2;
+          line(c, bx, ty - 1, hx, hy + 2, '#0a0a0c');
+          R(c, hx - 1, hy, 2, 3, '#2a2a30'); P(c, hx - 1, hy, '#6a6a74');
+        }
+      } else {
+        const hx = x + (i < YI ? 5 : -5);
+        line(c, hx + (i < YI ? 1 : -1), ty - 1, hx, tops[i] + 13, '#0a0a0c');
+        R(c, hx - 1, tops[i] + 11, 3, 3, '#26262c'); P(c, hx - 1, tops[i] + 11, '#5a5a64');
+      }
+    });
+    for (let i = 0; i < 4; i++) {
+      const bx = Math.round((L.xs[i] + L.xs[i + 1]) / 2) + (i % 2 ? 2 : -2);
+      R(c, bx - 1, ty - 10, 3, 10, '#1c3a2c'); R(c, bx, ty - 13, 1, 3, '#1c3a2c'); P(c, bx, ty - 14, '#a8a8a8'); R(c, bx - 1, ty - 9, 1, 7, '#4a7a5a'); R(c, bx - 1, ty - 7, 3, 2, '#c8c0a0');
+      c.globalAlpha = 0.4; R(c, bx + 3, ty - 5, 3, 5, '#a0b0c0'); c.globalAlpha = 1; P(c, bx + 3, ty - 5, '#d0dce8');
+    }
+    // 长桌 + 白桌布
+    const th = 28;
+    R(c, 0, ty + th, w, h - ty - th, '#12141c');
+    grad(c, 0, ty + th, w, h - ty - th, ['#14151e', '#0c0c12', '#060609']);
+    R(c, 2, ty, w - 4, 3, '#cfd0ca'); R(c, 2, ty, w - 4, 1, '#e8e8e2');
+    grad(c, 2, ty + 3, w - 4, th - 3, ['#a4a6a6', '#929496', '#76787c']);
+    for (let x = 2; x < w - 2; x++) { const f = Math.sin(x * 0.55 + Math.sin(x * 0.11) * 2.2); if (f > 0.6) A(c, 0.18, x, ty + 4, 1, th - 4, '#ffffff'); else if (f < -0.55) A(c, 0.2, x, ty + 4, 1, th - 4, '#000'); }
+    A(c, 0.35, 2, ty + 3, w - 4, 2, '#000');
+    R(c, 2, ty + th - 1, w - 4, 1, '#5a5c60');
+    R(c, 0, ty, 2, th, '#05050a'); R(c, w - 2, ty, 2, th, '#05050a');
+    pressCrowd(w, h).forEach(j => journalist(c, j));
+    vignette(c, w, h, 0.8, 24);
+  },
+  anim(c, w, h, t) {
+    const L = pressLay(w), x = L.xs[YI], ty = L.ty;
+    const j = Math.floor(t * 13);
+    const jx1 = Math.floor(hash(j) * 3) - 1, jy1 = hash(j + 99) < 0.4 ? -1 : 0, jx2 = Math.floor(hash(j + 7) * 3) - 1, jy2 = hash(j + 51) < 0.4 ? -1 : 0;
+    R(c, x - 6 + jx1, ty - 2 + jy1, 4, 2, SKIN); P(c, x - 3 + jx1, ty - 3 + jy1, SKIN); P(c, x - 6 + jx1, ty - 1 + jy1, SHIRT);
+    R(c, x + 3 + jx2, ty - 2 + jy2, 4, 2, SKIN); P(c, x + 3 + jx2, ty - 3 + jy2, SKIN); P(c, x + 6 + jx2, ty - 1 + jy2, SHIRT);
+    const crowd = pressCrowd(w, h), cams = crowd.filter(q => q.kind === 'cam' || q.kind === 'raise');
+    crowd.forEach(q => { if (q.kind === 'tv') P(c, q.x + 18, q.hy - 12, (Math.floor(t * 1.5) % 2) ? '#ff3020' : '#4a1010'); });
+    if (!cams.length) return;
+    [[2.1, 3], [1.4, 17], [0.9, 41]].forEach(ch => {
+      const tt = t * ch[0] + ch[1] * 0.137, slot = Math.floor(tt), ph = tt - slot;
+      if (hash(slot * 31 + ch[1]) > 0.55 || ph > 0.28) return;
+      const q = cams[Math.floor(hash(slot * 17 + ch[1] * 3) * cams.length)], I = 1 - ph / 0.28;
+      blend(c, 0.2 * I, 'screen', () => R(c, 0, 0, w, h, '#c8d4ff'));
+      glow(c, q.fx, q.fy + 1, 8, 7, '#ffffff', 0.45 * I, 3);
+      c.globalAlpha = Math.min(1, I * 1.5);
+      R(c, q.fx - 2, q.fy, 4, 2, '#ffffff'); R(c, q.fx - 8, q.fy + 1, 16, 1, '#ffffff'); R(c, q.fx, q.fy - 6, 1, 14, '#ffffff');
+      c.globalAlpha = 1;
+    });
+  },
+});
+
+/* ======================================================================
+   3. PHONE —— 夜间办公桌，三部电话
+   ====================================================================== */
+function phoneLay(w) {
+  const wide = w >= 240;
+  return { wide, lx: Math.round(w * 0.17),
+    phones: [{ k: 'beige', x: Math.round(w * 0.67), y: 123 }, { k: 'white', x: Math.round(w * 0.47), y: 141 }, { k: 'black', x: Math.round(w * 0.86), y: 147 }],
+    win: wide ? { x: Math.round(w * 0.42), y: 10, w: 132, h: 74 } : { x: 46, y: 10, w: 88, h: 74 } };
+}
+const _cityLights = {};
+function nightCity(c, x, y, w, h, seed, lights) {
+  grad(c, x, y, w, h, ['#03040a', '#070a16', '#0e1222', '#1c1a26']);
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  const r = rng(seed);
+  for (let i = 0; i < w * h / 70; i++) P(c, x + r() * w, y + r() * h * 0.5, r() < 0.25 ? '#8a90aa' : '#30344a');
+  glow(c, x + w / 2, y + h, w * 0.7, 18, '#6a4a30', 0.2, 4);
+  const lit = (bx, by, bw, bh, p) => { for (let yy = by + 2; yy < by + bh - 1; yy += 3) for (let xx = bx + 1; xx < bx + bw - 1; xx += 2) { const q = r(); if (q < p) P(c, xx, yy, q < p * 0.35 ? '#e8b860' : '#8a6a3a'); } };
+  let bx = x - 4;
+  while (bx < x + w) { const bw = 5 + Math.floor(r() * 10), bh = 5 + Math.floor(r() * 12); R(c, bx, y + h - bh, bw, bh, '#0c0e16'); lit(bx, y + h - bh, bw, bh, 0.12); bx += bw + Math.floor(r() * 2); }
+  // 斯大林式高楼
+  const sx = x + Math.round(w * 0.34), col = '#1c1e2a', b = y + h;
+  R(c, sx - 13, b - 24, 27, 24, col); R(c, sx - 8, b - 36, 17, 12, col); R(c, sx - 5, b - 45, 11, 9, col); R(c, sx - 3, b - 51, 7, 6, col);
+  R(c, sx - 1, b - 58, 3, 7, col); R(c, sx, b - 65, 1, 7, col);
+  const hl = '#3a3a46'; R(c, sx - 13, b - 24, 1, 24, hl); R(c, sx - 8, b - 36, 1, 12, hl); R(c, sx - 5, b - 45, 1, 9, hl); R(c, sx - 3, b - 51, 1, 6, hl); R(c, sx - 1, b - 58, 1, 7, hl);
+  R(c, sx - 13, b - 25, 27, 1, hl); R(c, sx - 8, b - 37, 17, 1, hl); R(c, sx - 5, b - 46, 11, 1, hl);
+  lit(sx - 13, b - 24, 27, 24, 0.2); lit(sx - 8, b - 36, 17, 12, 0.18); lit(sx - 5, b - 45, 11, 9, 0.15);
+  P(c, sx, b - 66, '#d03a30'); glow(c, sx, b - 66, 2, 2, '#ff4030', 0.25, 2);
+  // 近处板楼
+  bx = x + Math.round(w * 0.6);
+  while (bx < x + w + 4) {
+    const bw = 14 + Math.floor(r() * 14), bh = 20 + Math.floor(r() * 18);
+    R(c, bx, b - bh, bw, bh, '#090a10'); lit(bx, b - bh, bw, bh, 0.14);
+    lights.push([bx + Math.floor(bw / 2), b - bh - 1]);
+    bx += bw + 3 + Math.floor(r() * 6);
+  }
+  c.restore();
+}
+const PHPAL = { white: ['#d6d2c6', '#eeeae0', '#9a968a', '#5a564c'], beige: ['#a89070', '#c4ac88', '#7a6448', '#4a3c2c'], black: ['#1c1c20', '#44444e', '#0c0c0e', '#050505'] };
+function drawPhone(c, x, y, kind, lk, ring, blink, t) {
+  const [b, l, d, dd] = PHPAL[kind].map(col => shade(mix(col, '#f0b070', 0.1), lk));
+  c.globalAlpha = 0.45; R(c, x - 13, y - 1, 28, 3, '#000'); c.globalAlpha = 1;
+  if (ring) x += (Math.floor(t * 28) % 2) ? 1 : -1;
+  const oy = ring && (Math.floor(t * 14) % 2) ? -1 : 0;
+  poly(c, [[x - 12, y], [x + 12, y], [x + 9, y - 10], [x - 9, y - 10]], b);
+  line(c, x + 9, y - 10, x + 12, y - 1, d); R(c, x - 12, y - 1, 25, 1, dd);
+  R(c, x - 9, y - 11, 18, 2, l);
+  if (kind === 'black') { R(c, x - 8, y - 11, 6, 1, shade('#7a7a88', lk)); P(c, x - 11, y - 3, shade('#4a4a56', lk)); }
+  R(c, x - 8, y - 13, 3, 2, d); R(c, x + 5, y - 13, 3, 2, d);
+  const hy = y - 15 + oy;
+  R(c, x - 10, hy, 20, 2, b); R(c, x - 10, hy, 20, 1, l);
+  R(c, x - 13, hy - 1, 5, 4, b); R(c, x + 8, hy - 1, 5, 4, b);
+  R(c, x - 13, hy - 1, 5, 1, l); R(c, x + 8, hy - 1, 5, 1, l); R(c, x - 13, hy + 2, 5, 1, d); R(c, x + 8, hy + 2, 5, 1, d);
+  if (kind === 'white') {
+    const G = shade('#c8a040', lk);
+    fillEllipse(c, x, y - 5, 3, 3, G); fillEllipse(c, x, y - 5, 2, 2, shade('#24406a', lk)); P(c, x, y - 5, G); P(c, x, y - 9, shade('#b02020', lk));
+    P(c, x - 3, y - 2, G); P(c, x + 3, y - 2, G); P(c, x, y - 1, shade('#b02020', lk));
+  } else {
+    const dc = kind === 'beige' ? shade('#e0d4b8', lk) : shade('#2c2c32', lk), hc = kind === 'beige' ? shade('#6a5a40', lk) : shade('#9a9aa0', lk);
+    fillEllipse(c, x, y - 5, 4, 3, dc);
+    for (let i = 0; i < 8; i++) { const a = -Math.PI * 0.2 + i * 0.72; P(c, x + Math.round(Math.cos(a) * 3), y - 5 + Math.round(Math.sin(a) * 2), hc); }
+    P(c, x, y - 5, kind === 'beige' ? shade('#c8b890', lk) : shade('#d8d8d0', lk));
+  }
+  for (let i = 0; i < 6; i++) P(c, x - 13 - (i % 2), y - 2 - i, d);
+  P(c, x + 8, y - 3, blink ? '#ff6a3a' : shade('#3a1810', lk));
+  if (blink) {
+    glow(c, x + 8, y - 3, 5, 4, '#ff6030', 0.45, 2);
+    c.globalAlpha = 0.6; c.fillStyle = '#f0e0b0';
+    c.fillRect(x - 16, hy - 3, 1, 2); c.fillRect(x - 17, hy, 1, 2); c.fillRect(x + 15, hy - 3, 1, 2); c.fillRect(x + 16, hy, 1, 2);
+    c.globalAlpha = 1;
+  }
+}
+function sheet(c, cx, cy, sw, shh, ang, col, lines) {
+  const ca = Math.cos(ang), sa = Math.sin(ang), pt = (u, v) => [cx + u * ca - v * sa, cy + u * sa + v * ca];
+  poly(c, [pt(-sw / 2, -shh / 2), pt(sw / 2, -shh / 2), pt(sw / 2, shh / 2), pt(-sw / 2, shh / 2)], col);
+  if (lines) for (let v = -shh / 2 + 3; v < shh / 2 - 2; v += 2) { const a = pt(-sw / 2 + 3, v), b = pt(sw / 2 - 3 - ((v * 7) % 5 + 5) % 5 * 2, v); line(c, a[0], a[1], b[0], b[1], lines); }
+}
+Art.scene('phone', {
+  base(c, w, h, o) {
+    const L = phoneLay(w), lx = L.lx, W = L.win;
+    wood(c, 0, 0, w, 100, '#1c120b', 5, true);
+    for (let x = 4; x < w; x += 46) { R(c, x, 0, 2, 100, '#28180e'); R(c, x + 2, 0, 1, 100, '#0c0704'); }
+    R(c, 0, 62, w, 2, '#28180e'); R(c, 0, 64, w, 1, '#0c0704');
+    const lights = (_cityLights[w + 'x' + h] = []);
+    nightCity(c, W.x, W.y, W.w, W.h, 77, lights);
+    const fc = '#2a1a10';
+    R(c, W.x - 3, W.y - 3, W.w + 6, 3, fc); R(c, W.x - 3, W.y + W.h, W.w + 6, 4, fc); R(c, W.x - 3, W.y, 3, W.h, fc); R(c, W.x + W.w, W.y, 3, W.h, fc);
+    R(c, W.x + Math.floor(W.w / 2) - 1, W.y, 2, W.h, fc); R(c, W.x, W.y + 24, W.w, 2, fc);
+    R(c, W.x - 3, W.y + W.h, W.w + 6, 1, '#4a3020');
+    for (const side of [0, 1]) {
+      const xs = side ? W.x + W.w - 2 : W.x - 15;
+      for (let i = 0; i < 17; i++) { const f = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(i * 1.2 + side)); R(c, xs + i, 2, 1, 98, shade('#173022', f)); }
+      R(c, xs + 3, 58, 11, 2, '#6a5424'); R(c, xs + 7, 60, 3, 4, '#8a6a2a');
+    }
+    R(c, W.x - 20, 1, W.w + 40, 2, '#5a4420');
+    // 书桌 + 绿呢面
+    R(c, 0, 100, w, h - 100, '#2a170d');
+    R(c, 0, 100, w, 1, '#4a2c18'); R(c, 0, 101, w, 1, '#120a05');
+    poly(c, [[8, 104], [w - 8, 104], [w + 40, h], [-40, h]], '#16281c');
+    for (let y = 105; y < h; y++) for (let x = 0; x < w; x += 2) { const q = hash2(x + (y & 1), y); if (q < 0.06) P(c, x + (y & 1), y, '#1e3424'); else if (q > 0.96) P(c, x + (y & 1), y, '#10201a'); }
+    line(c, 8, 104, w - 8, 104, '#4a3c1c'); line(c, 8, 104, -40, h, '#4a3c1c'); line(c, w - 8, 104, w + 40, h, '#4a3c1c');
+    // 文件、红色卷宗、烟灰缸、茶杯
+    const fx = Math.round(w * 0.14);
+    sheet(c, fx, 158, 36, 18, 0.05, '#5a1812');
+    sheet(c, fx - 2, 157, 30, 15, -0.09, '#cfcabb', '#8a867a');
+    sheet(c, fx + 8, 163, 28, 15, 0.13, '#e0dccd', '#7a766a');
+    R(c, fx + 2, 160, 6, 3, '#a02a20');
+    line(c, fx + 18, 154, fx + 30, 152, '#2a2a30', 1); P(c, fx + 30, 152, '#c8a040');
+    const ax = Math.round(w * 0.35), ay = 167;
+    fillEllipse(c, ax, ay, 8, 3, '#5a6064'); fillEllipse(c, ax, ay - 1, 6, 2, '#262a2c'); R(c, ax - 7, ay - 2, 3, 1, '#8a9294');
+    R(c, ax - 3, ay - 2, 3, 1, '#d8d0b8'); R(c, ax + 1, ay - 1, 2, 1, '#c8c0a8'); P(c, ax - 1, ay, '#3a3a3a');
+    R(c, ax + 4, ay - 3, 6, 1, '#e8e4d8'); P(c, ax + 4, ay - 3, '#c8a070');
+    const gx = Math.round(w * 0.31), gy = 126;
+    R(c, gx - 3, gy - 10, 7, 5, '#7a3410'); R(c, gx - 3, gy - 10, 7, 1, '#a85a20'); R(c, gx - 3, gy - 10, 1, 5, '#c08050');
+    R(c, gx - 3, gy - 5, 7, 7, '#7a7a70'); for (let i = 0; i < 7; i += 2) P(c, gx - 3 + i, gy - 3, '#b0b0a4'); R(c, gx - 3, gy - 5, 7, 1, '#b8b8ac'); R(c, gx - 4, gy + 2, 9, 1, '#5a5a52');
+    ellipse(c, gx + 5, gy - 2, 2, 2, '#8a8a80', 1, -Math.PI / 2, Math.PI / 2);
+    line(c, gx + 2, gy - 16, gx + 1, gy - 9, '#c0c0b8');
+    c.globalAlpha = 0.4; R(c, gx - 4, gy + 3, 10, 2, '#000'); c.globalAlpha = 1;
+    // 台灯的光
+    dglow(c, lx + 6, 134, 80, 28, '#f0b060', 0.42, 1.4);
+    dglow(c, lx + 4, 131, 38, 12, '#ffd090', 0.3, 1.2);
+    blend(c, 0.05, 'screen', () => poly(c, [[lx - 13, 100], [lx + 13, 100], [lx + 54, 142], [lx - 48, 142]], '#f0c070'));
+    glow(c, lx, 86, 34, 10, '#3a6040', 0.08, 3);
+    // 银行家台灯
+    const by = 132;
+    c.globalAlpha = 0.5; fillEllipse(c, lx + 2, by + 2, 12, 3, '#000'); c.globalAlpha = 1;
+    fillEllipse(c, lx, by, 10, 3, '#5a4018'); fillEllipse(c, lx, by - 1, 9, 2, '#8a6a28'); R(c, lx - 6, by - 2, 5, 1, '#d0a858');
+    R(c, lx - 1, 100, 2, by - 100, '#7a5a20'); R(c, lx - 1, 100, 1, by - 100, '#c09a48'); R(c, lx - 2, 112, 4, 2, '#8a6a28');
+    R(c, lx - 4, 99, 8, 2, '#8a6a28');
+    const SH = ['#3e8050', '#2e6a3e', '#245a32', '#1e4c2a', '#1a4226', '#163a22', '#133420', '#10301c', '#0e2a18'];
+    for (let j = 0; j < 9; j++) { const ww = 30 - (j < 2 ? (2 - j) * 4 : 0); R(c, lx - ww / 2, 90 + j, ww, 1, SH[j]); }
+    R(c, lx - 9, 91, 12, 1, '#68b07c'); R(c, lx - 11, 92, 4, 1, '#58a06a');
+    R(c, lx - 15, 99, 30, 1, '#9a7a30'); P(c, lx - 15, 98, '#c09a48'); P(c, lx + 14, 98, '#c09a48');
+    R(c, lx - 13, 100, 26, 1, '#ffe8a8');
+    line(c, lx + 8, 100, lx + 8, 107, '#a08040'); P(c, lx + 8, 108, '#d0b060');
+    glow(c, lx, 95, 18, 6, '#60c080', 0.12, 3);
+    vignette(c, w, h, 0.9, 26);
+  },
+  anim(c, w, h, t) {
+    const L = phoneLay(w), lx = L.lx;
+    (_cityLights[w + 'x' + h] || []).forEach((p, i) => { if ((Math.floor(t * 1.1 + i * 0.37) % 2) === 0) P(c, p[0], p[1], '#ff3a2a'); });
+    const per = 3.4, idx = Math.floor(t / per), ph = t - idx * per, which = [1, 2, 0, 0, 1, 2][idx % 6];
+    const ringing = ph < 1.5 && (ph % 0.75) < 0.55, blink = ringing && Math.floor(t * 8) % 2 === 0;
+    L.phones.forEach((p, i) => {
+      const dist = Math.hypot(p.x - lx, (p.y - 130) * 2), lk = 0.45 + 0.75 * clamp(1 - dist / (w * 0.7), 0, 1);
+      drawPhone(c, p.x, p.y, p.k, lk, ringing && which === i, blink && which === i, t);
+    });
+    const ax = Math.round(w * 0.35), ay = 167;
+    P(c, ax + 10, ay - 3, (Math.sin(t * 3) > -0.3) ? '#ff7030' : '#a03010');
+    wisp(c, ax + 10, ay - 4, t, 46, '#b8b4a8', 0.4, 3);
+  },
+});
+
+/* ======================================================================
+   4. RADIO —— 广播间
+   ====================================================================== */
+function radioLay(w) {
+  const wide = w >= 240;
+  return { wide, clock: { x: Math.round(w * 0.14), y: 36, r: 13 }, oa: { x: Math.round(w * 0.42) - 11, y: 9 },
+    mx: Math.round(w * 0.32), deck: { x: w - 72, y: 54, w: 66, h: 76 }, con: { x0: Math.round(w * 0.03), x1: Math.round(w * 0.22) },
+    ctl: wide ? { x: Math.round(w * 0.5), y: 22, w: 78, h: 54 } : null };
+}
+function vuWin(c, x, y, ww) {
+  R(c, x - 1, y - 1, ww + 2, 9, '#141414'); R(c, x, y, ww, 7, '#d8a848');
+  for (let i = 0; i < 5; i++) { const a = Math.PI * (1.2 + i * 0.15); P(c, x + ww / 2 + Math.round(Math.cos(a) * 5), y + 6 + Math.round(Math.sin(a) * 5), i > 3 ? '#b02020' : '#5a3a10'); }
+  glow(c, x + ww / 2, y + 3, ww * 0.6, 4, '#ffc060', 0.15, 2);
+}
+function vuNeedle(c, x, y, ww, v) { const a = Math.PI * (1.22 + clamp(v, 0, 1) * 0.56); line(c, x + ww / 2, y + 6, x + ww / 2 + Math.round(Math.cos(a) * 6), y + 6 + Math.round(Math.sin(a) * 6), '#1a1008'); }
+function reel(c, cx, cy, ang, pack) {
+  fillEllipse(c, cx, cy, 13, 13, '#a6a8a6'); ellipse(c, cx, cy, 13, 13, '#5e605e'); ellipse(c, cx, cy, 11, 11, '#b8bab8');
+  for (let i = 0; i < 3; i++) {
+    const a = ang + i * 2.0944, hx = Math.round(cx + Math.cos(a) * 7), hy = Math.round(cy + Math.sin(a) * 7);
+    for (let yy = -4; yy <= 4; yy++) for (let xx = -4; xx <= 4; xx++) {
+      if (xx * xx + yy * yy > 12) continue;
+      const px = hx + xx, py = hy + yy, dx = px - cx, dy = py - cy, d2 = dx * dx + dy * dy;
+      P(c, px, py, d2 <= pack * pack ? (d2 > (pack - 1) * (pack - 1) ? '#3e2214' : (d2 < 16 ? '#8a8478' : '#5e3820')) : '#1c1c1c');
+    }
+  }
+  fillEllipse(c, cx, cy, 3, 3, '#3a3a3a'); P(c, cx, cy, '#c8c8c0');
+  for (let i = 0; i < 3; i++) { const a = ang + 1.047 + i * 2.0944; P(c, cx + Math.round(Math.cos(a) * 2), cy + Math.round(Math.sin(a) * 2), '#a0a0a0'); }
+  P(c, cx - 8, cy - 9, '#eeeeea'); P(c, cx - 9, cy - 8, '#d8d8d4');
+}
+Art.scene('radio', {
+  base(c, w, h, o) {
+    const tod = o.tod || 'day', k = tod === 'night' ? 0.8 : tod === 'day' ? 1 : 0.9, L = radioLay(w), sh = col => shade(col, k);
+    // 吸音板墙
+    const S = 20, base = sh('#40382f'), lt = sh('#564c40'), dk = sh('#221d18'), hole = sh('#2c251e');
+    R(c, 0, 0, w, 118, dk);
+    for (let gy = 0; gy < 118; gy += S) for (let gx = 0; gx < w; gx += S) {
+      const alt = ((gx / S + gy / S) & 1), pc = alt ? base : shade(base, 0.9);
+      R(c, gx + 1, gy + 1, S - 2, S - 2, pc); R(c, gx + 1, gy + 1, S - 2, 1, lt); R(c, gx + 1, gy + 1, 1, S - 2, lt);
+      R(c, gx + 1, gy + S - 2, S - 2, 1, shade(pc, 0.7)); R(c, gx + S - 2, gy + 1, 1, S - 2, shade(pc, 0.7));
+      for (let yy = gy + 4; yy < gy + S - 3; yy += 3) for (let xx = gx + 4 + (alt ? 1 : 0); xx < gx + S - 3; xx += 3) P(c, xx, yy, hole);
+    }
+    glow(c, w / 2, 0, w * 0.6, 50, '#e0c090', 0.08, 5);
+    // 控制室窗
+    if (L.ctl) {
+      const C = L.ctl;
+      R(c, C.x - 3, C.y - 3, C.w + 6, C.h + 6, sh('#2e2e30')); R(c, C.x - 3, C.y - 3, C.w + 6, 1, sh('#5a5a5c'));
+      grad(c, C.x, C.y, C.w, C.h, ['#0a0d12', '#121820', '#0c1014']);
+      const ex = C.x + Math.round(C.w * 0.42), ey = C.y + 26;
+      fillEllipse(c, ex, ey + 16, 12, 9, '#05070a'); fillEllipse(c, ex, ey, 4, 5, '#0a0d12');
+      ellipse(c, ex, ey - 1, 5, 5, '#2a2e34', 1, Math.PI, Math.PI * 2); R(c, ex - 6, ey - 1, 2, 4, '#1e2228'); R(c, ex + 5, ey - 1, 2, 4, '#1e2228');
+      R(c, C.x, C.y + C.h - 12, C.w, 12, '#161a1e'); R(c, C.x, C.y + C.h - 12, C.w, 1, '#2a3036');
+      const lr = rng(5);
+      for (let i = 0; i < 26; i++) P(c, C.x + 3 + Math.floor(lr() * (C.w - 6)), C.y + C.h - 10 + Math.floor(lr() * 8), ['#3a9a4a', '#c88a30', '#b03020', '#4a6a8a'][Math.floor(lr() * 4)]);
+      R(c, C.x + C.w - 22, C.y + 10, 16, 11, '#0c1a10'); glow(c, C.x + C.w - 14, C.y + 15, 9, 6, '#3a9a5a', 0.25, 2);
+      for (let i = 0; i < 14; i++) P(c, C.x + C.w - 21 + i, C.y + 15 + Math.round(Math.sin(i * 0.9) * 3), '#6ae08a');
+      blend(c, 0.1, 'screen', () => { line(c, C.x + 4, C.y + C.h - 2, C.x + 30, C.y + 2, '#c0d0e0'); line(c, C.x + 10, C.y + C.h - 2, C.x + 36, C.y + 2, '#c0d0e0'); });
+      R(c, C.x - 3, C.y + C.h + 3, C.w + 6, 1, sh('#1a1a1c'));
+    }
+    // 钟
+    const K = L.clock;
+    c.globalAlpha = 0.35; fillEllipse(c, K.x + 2, K.y + 2, K.r + 1, K.r + 1, '#000'); c.globalAlpha = 1;
+    fillEllipse(c, K.x, K.y, K.r + 1, K.r + 1, '#18181a'); fillEllipse(c, K.x, K.y, K.r - 1, K.r - 1, sh('#dcdad0'));
+    for (let i = 0; i < 60; i++) {
+      const a = i / 60 * Math.PI * 2, rr = K.r - 2;
+      if (i % 5 === 0) line(c, K.x + Math.round(Math.cos(a) * (rr - 2)), K.y + Math.round(Math.sin(a) * (rr - 2)), K.x + Math.round(Math.cos(a) * rr), K.y + Math.round(Math.sin(a) * rr), '#1a1a1a');
+      else if (i % 2 === 0) P(c, K.x + Math.round(Math.cos(a) * rr), K.y + Math.round(Math.sin(a) * rr), '#8a8a84');
+    }
+    const ha = (12 + 8 / 60) / 12 * Math.PI * 2 - Math.PI / 2, ma = 8 / 60 * Math.PI * 2 - Math.PI / 2;
+    line(c, K.x, K.y, K.x + Math.round(Math.cos(ha) * 6), K.y + Math.round(Math.sin(ha) * 6), '#141414', 2);
+    line(c, K.x, K.y, K.x + Math.round(Math.cos(ma) * 10), K.y + Math.round(Math.sin(ma) * 10), '#141414');
+    // “直播中”灯箱（无字）
+    const OA = L.oa;
+    line(c, OA.x + 6, 0, OA.x + 6, OA.y, '#1a1a1a'); line(c, OA.x + 16, 0, OA.x + 16, OA.y, '#1a1a1a');
+    R(c, OA.x, OA.y, 22, 10, '#141414'); R(c, OA.x + 1, OA.y + 1, 20, 8, '#2a2a2a'); R(c, OA.x + 3, OA.y + 2, 16, 6, '#3a1010');
+    // 书桌
+    R(c, 0, 118, w, 20, sh('#5a5248')); R(c, 0, 118, w, 1, sh('#7a7266'));
+    for (let y = 119; y < 138; y++) for (let x = (y * 3) % 7; x < w; x += 7) P(c, x, y, sh('#524a40'));
+    wood(c, 0, 138, w, h - 138, sh('#3a2c20'), 5); R(c, 0, 138, w, 2, sh('#6a5a48')); R(c, 0, 140, w, 1, sh('#1a140e'));
+    for (let x = 60; x < w; x += 80) { R(c, x, 141, 1, h - 141, sh('#22180f')); R(c, x + 1, 141, 1, h - 141, sh('#4a3a2a')); }
+    // 调音台
+    const { x0, x1 } = L.con;
+    R(c, x0 + 2, 100, x1 - x0 - 4, 10, '#202022'); R(c, x0 + 2, 100, x1 - x0 - 4, 1, '#3a3a3e');
+    const nv = Math.max(1, Math.floor((x1 - x0 - 6) / 14));
+    for (let i = 0; i < nv; i++) vuWin(c, x0 + 4 + i * 14, 101, 12);
+    poly(c, [[x0, 137], [x1, 137], [x1 - 2, 110], [x0 + 2, 110]], '#3a3a3e'); R(c, x0 + 2, 110, x1 - x0 - 4, 1, '#5a5a60');
+    R(c, x0, 134, x1 - x0, 3, '#26262a');
+    const lr = rng(12);
+    for (let fx = x0 + 4; fx < x1 - 3; fx += 5) {
+      R(c, fx, 123, 1, 10, '#0a0a0a'); R(c, fx - 1, 123 + Math.floor(lr() * 8), 3, 2, '#d8d8d0');
+      P(c, fx, 113, ['#c03030', '#3a5ab0', '#a0a0a0', '#d0a030'][Math.floor(lr() * 4)]); P(c, fx, 117, '#9a9a9a'); P(c, fx, 120, '#7a7a7a');
+    }
+    // 大话筒
+    const mx = L.mx;
+    c.globalAlpha = 0.4; fillEllipse(c, mx + 2, 131, 10, 2, '#000'); c.globalAlpha = 1;
+    line(c, mx + 6, 129, mx + 22, 136, '#101012', 2);
+    fillEllipse(c, mx, 129, 9, 2, '#1a1a1c'); fillEllipse(c, mx, 128, 8, 2, '#3c3c42'); R(c, mx - 5, 127, 4, 1, '#8a8a92');
+    R(c, mx - 1, 80, 2, 48, '#6a6a70'); R(c, mx - 1, 80, 1, 48, '#b0b0b8');
+    R(c, mx - 8, 66, 1, 14, '#5a5a60'); R(c, mx + 7, 66, 1, 14, '#3a3a40'); R(c, mx - 8, 80, 16, 1, '#5a5a60'); P(c, mx - 8, 66, '#9a9aa2'); P(c, mx + 7, 66, '#9a9aa2');
+    for (let j = 0; j < 28; j++) { const ww = j < 3 ? [6, 9, 11][j] : j > 24 ? [11, 9, 6][j - 25] : 12; R(c, mx - Math.floor(ww / 2), 52 + j, ww, 1, '#26262c'); }
+    for (let j = 3; j < 25; j += 2) R(c, mx - 5, 52 + j, 10, 1, '#46464e');
+    R(c, mx - 6, 55, 1, 22, '#a4a4ae'); R(c, mx + 5, 55, 1, 22, '#4a4a52'); R(c, mx - 3, 52, 6, 1, '#8a8a94');
+    R(c, mx - 6, 65, 12, 2, '#c0c0c8'); R(c, mx - 6, 66, 12, 1, '#7a7a82');
+    R(c, mx - 3, 70, 6, 2, '#1a1a1e'); R(c, mx - 3, 70, 6, 1, '#5a5a62');
+    // 桌上杂物
+    if (L.wide) {
+      sheet(c, Math.round(w * 0.45), 128, 30, 12, -0.06, '#d8d4c4', '#7a766a');
+      sheet(c, Math.round(w * 0.47), 130, 30, 12, 0.08, '#e4e0d2', '#7a766a');
+      const hx = Math.round(w * 0.62);
+      ellipse(c, hx, 128, 8, 6, '#1a1a1c', 2, Math.PI, Math.PI * 2);
+      R(c, hx - 11, 126, 5, 6, '#2a2a2e'); R(c, hx + 6, 126, 5, 6, '#2a2a2e'); R(c, hx - 11, 126, 5, 1, '#4a4a50'); R(c, hx + 6, 126, 5, 1, '#4a4a50');
+      line(c, hx + 9, 132, hx + 24, 136, '#101012');
+      const gx = Math.round(w * 0.54);
+      c.globalAlpha = 0.45; R(c, gx, 118, 5, 9, '#b0c4d0'); c.globalAlpha = 1; R(c, gx, 118, 5, 1, '#e0eef4'); R(c, gx, 122, 5, 1, '#8aa0b0');
+    } else {
+      sheet(c, Math.round(w * 0.47), 131, 18, 9, 0.07, '#d8d4c4', '#7a766a');
+    }
+    // 开盘录音机
+    const D = L.deck;
+    c.globalAlpha = 0.45; R(c, D.x + 3, D.y + 3, D.w, D.h, '#000'); c.globalAlpha = 1;
+    R(c, D.x, D.y, D.w, D.h, sh('#7e7e78')); R(c, D.x, D.y, D.w, 1, sh('#b0b0a8')); R(c, D.x, D.y, 1, D.h, sh('#a0a098')); R(c, D.x + D.w - 1, D.y, 1, D.h, sh('#4a4a46')); R(c, D.x, D.y + D.h - 1, D.w, 1, sh('#3a3a36'));
+    R(c, D.x + 2, D.y + 2, D.w - 4, 34, sh('#6a6a64'));
+    for (let y = D.y + 3; y < D.y + 36; y += 2) A(c, 0.06, D.x + 2, y, D.w - 4, 1, '#ffffff');
+    const r1x = D.x + 17, r2x = D.x + D.w - 17, ry = D.y + 18;
+    fillEllipse(c, r1x + 1, ry + 1, 14, 14, sh('#4a4a46')); fillEllipse(c, r2x + 1, ry + 1, 14, 14, sh('#4a4a46'));
+    line(c, r1x - 10, ry + 6, D.x + 6, D.y + 39, '#3a2214'); line(c, r2x + 6, ry + 5, D.x + D.w - 6, D.y + 39, '#3a2214');
+    line(c, D.x + 8, D.y + 42, D.x + D.w - 8, D.y + 42, '#3a2214');
+    fillEllipse(c, D.x + 7, D.y + 40, 2, 2, '#c0c0b8'); fillEllipse(c, D.x + D.w - 7, D.y + 40, 2, 2, '#c0c0b8');
+    R(c, D.x + 22, D.y + 38, D.w - 44, 9, sh('#2a2a2a')); R(c, D.x + 22, D.y + 38, D.w - 44, 1, sh('#5a5a5a')); R(c, D.x + 28, D.y + 41, 3, 4, '#8a8a8a'); R(c, D.x + D.w - 31, D.y + 41, 3, 4, '#8a8a8a');
+    R(c, D.x + 2, D.y + 50, D.w - 4, 1, sh('#4a4a46'));
+    for (let i = 0; i < 6; i++) { R(c, D.x + 5 + i * 9, D.y + 53, 7, 4, i === 4 ? '#a02020' : sh('#d0d0c8')); R(c, D.x + 5 + i * 9, D.y + 57, 7, 1, sh('#3a3a36')); }
+    vuWin(c, D.x + 6, D.y + 63, 12); vuWin(c, D.x + 22, D.y + 63, 12);
+    R(c, D.x + D.w - 25, D.y + 62, 19, 8, '#0e0e0e'); digits(c, D.x + D.w - 24, D.y + 63, '0473', '#d8d8d0');
+    R(c, D.x + 4, D.y + D.h, 4, 2, '#1a1a1a'); R(c, D.x + D.w - 8, D.y + D.h, 4, 2, '#1a1a1a');
+    vignette(c, w, h, 0.8, 24);
+  },
+  anim(c, w, h, t) {
+    const L = radioLay(w), D = L.deck, ry = D.y + 18;
+    reel(c, D.x + 17, ry, t * 1.6, 11);
+    reel(c, D.x + D.w - 17, ry, t * 2.5, 7);
+    const lv = i => 0.45 + 0.3 * Math.sin(t * 7.3 + i * 1.7) * Math.sin(t * 2.1 + i) + 0.2 * (hash(Math.floor(t * 10) + i * 97) - 0.5);
+    vuNeedle(c, D.x + 6, D.y + 63, 12, lv(0)); vuNeedle(c, D.x + 22, D.y + 63, 12, lv(1));
+    const { x0, x1 } = L.con, nv = Math.max(1, Math.floor((x1 - x0 - 6) / 14));
+    for (let i = 0; i < nv; i++) vuNeedle(c, x0 + 4 + i * 14, 101, 12, lv(i + 2));
+    const OA = L.oa;
+    if ((t % 1.4) < 0.9) {
+      R(c, OA.x + 3, OA.y + 2, 16, 6, '#e83020'); R(c, OA.x + 4, OA.y + 3, 14, 1, '#ff9a80');
+      glow(c, OA.x + 11, OA.y + 5, 28, 14, '#ff3020', 0.18, 3);
+    }
+    const K = L.clock, sa = Math.floor(t % 60) / 60 * Math.PI * 2 - Math.PI / 2;
+    line(c, K.x, K.y, K.x + Math.round(Math.cos(sa) * (K.r - 2)), K.y + Math.round(Math.sin(sa) * (K.r - 2)), '#c02020');
+    P(c, K.x, K.y, '#c02020');
+    if (L.ctl) { const C = L.ctl; for (let i = 0; i < 6; i++) if (hash2(i, Math.floor(t * 4)) > 0.5) P(c, C.x + 6 + i * 5, C.y + C.h - 4, i % 3 ? '#4ae060' : '#f0a030'); }
+  },
+});
+
+/* ======================================================================
+   5. MOD —— 国防部会议室
+   ====================================================================== */
+function modLay(w) {
+  const wide = w >= 240, cx = Math.round(w / 2);
+  return { wide, cx, yb: 112, yf: 150, hb: Math.round(Math.min(w * 0.36, 118)), hf: Math.round(Math.min(w * 0.47, 152)), sp: Math.round(w * 0.22), wh: { mu: 0.44, mv: 0.48 } };
+}
+function mp(L, mu, mv) { const v = 0.05 + mv * 0.9, hw = L.hb + (L.hf - L.hb) * v, u = 0.04 + mu * 0.92; return [L.cx - hw + u * 2 * hw, L.yb + v * (L.yf - L.yb)]; }
+const UNI = '#3a4232', UNID = '#262c20', UNIL = '#56604a', GOLD = '#c8a040', GOLDL = '#f0d070', GSKIN = '#9a7458', GSKIND = '#6a4c38';
+function generalF(c, x, top, yCut, pose) {
+  poly(c, [[x - 4, top + 12], [x + 5, top + 12], [x + 10, top + 15], [x + 11, yCut + 2], [x - 10, yCut + 2], [x - 9, top + 15]], UNI);
+  R(c, x - 9, top + 16, 1, yCut - top - 14, UNIL);
+  R(c, x - 3, top + 11, 7, 2, UNID); P(c, x - 3, top + 12, '#8a2020'); P(c, x + 3, top + 12, '#8a2020');
+  poly(c, [[x - 1, top + 13], [x + 2, top + 13], [x, top + 17]], '#a8a890'); P(c, x, top + 14, '#2a2a22');
+  R(c, x - 10, top + 13, 5, 2, GOLD); R(c, x + 6, top + 13, 5, 2, GOLD); R(c, x - 10, top + 13, 5, 1, GOLDL); R(c, x + 6, top + 13, 5, 1, GOLDL); P(c, x - 8, top + 14, '#6a5020'); P(c, x + 8, top + 14, '#6a5020');
+  P(c, x, top + 19, GOLD); P(c, x, top + 23, GOLD); P(c, x, top + 27, GOLD);
+  R(c, x - 3, top + 5, 7, 7, GSKIN); R(c, x - 3, top + 5, 7, 1, GSKIND); R(c, x + 3, top + 6, 1, 6, GSKIND);
+  P(c, x - 2, top + 7, '#1a120c'); P(c, x + 2, top + 7, '#1a120c'); R(c, x - 1, top + 10, 3, 1, GSKIND); P(c, x - 4, top + 7, GSKIND); P(c, x + 4, top + 7, GSKIND);
+  R(c, x - 6, top, 13, 3, UNI); R(c, x - 5, top - 1, 11, 1, '#7a8462'); R(c, x - 6, top, 13, 1, UNIL);
+  R(c, x - 4, top + 3, 9, 2, '#8a2020'); P(c, x, top + 3, GOLDL);
+  R(c, x - 4, top + 5, 9, 1, '#0a0a0a'); P(c, x - 4, top + 5, GOLD); P(c, x + 4, top + 5, GOLD);
+  if (pose === 'lean') {
+    line(c, x - 9, top + 16, x - 13, yCut + 4, UNI, 3); line(c, x + 10, top + 16, x + 14, yCut + 4, UNI, 3);
+  } else if (pose === 'point' || pose === 'cig') {
+    line(c, x + 10, top + 16, x + 14, top + 27, UNI, 3);
+  }
+}
+function generalB(c, x, top, s, side, h) {
+  const dk = '#0b0e09', dk2 = '#141a10', rim = '#5a6448', sw = Math.round(14 * s), R2 = v => Math.round(v);
+  const nk = top + R2(11 * s), sh = top + R2(18 * s);
+  poly(c, [[x - R2(4 * s), nk], [x + R2(4 * s), nk], [x + sw - 2, sh - 2], [x + sw, sh + 2], [x + sw + 3, h + 2], [x - sw - 3, h + 2], [x - sw, sh + 2], [x - sw + 2, sh - 2]], dk);
+  R(c, x - R2(3 * s), nk - 1, R2(6 * s), R2(3 * s), '#241a14');
+  fillEllipse(c, x, top + R2(7 * s), R2(4 * s), R2(5 * s), '#16100c');
+  P(c, x - R2(4 * s) - 1, top + R2(7 * s), '#2a1e16'); P(c, x + R2(4 * s) + 1, top + R2(7 * s), '#2a1e16');
+  R(c, x - R2(3 * s), nk + 1, R2(6 * s) + 1, 2, dk2);
+  R(c, x - R2(7 * s), top, R2(14 * s), R2(3 * s), dk2); R(c, x - R2(6 * s), top - 1, R2(12 * s), 1, '#3a4430');
+  R(c, x - R2(6 * s), top + R2(3 * s), R2(12 * s), R2(2 * s), '#3a0e0e');
+  for (const sd of [-1, 1]) {
+    const ex = sd < 0 ? x - sw + 2 : x + sw - 2 - R2(6 * s);
+    R(c, ex, sh - 1, R2(6 * s), R2(2 * s), '#6a5020'); R(c, ex, sh - 1, R2(6 * s), 1, sd === side ? GOLDL : GOLD);
+  }
+  line(c, x + side * R2(4 * s), nk, x + side * (sw - 2), sh - 2, rim);
+  for (let y = sh + 2; y < h; y++) { const k = (y - sh) / (h - sh); P(c, x + side * Math.round(sw + 3 * k), y, rim); }
+  R(c, x - 2, sh + R2(10 * s), 1, h - sh, '#080a06');
+}
+Art.scene('mod', {
+  base(c, w, h, o) {
+    const tod = o.tod || 'day', L = modLay(w), cx = L.cx, { yb, yf, hb, hf } = L;
+    grad(c, 0, 0, w, 92, ['#0a140e', '#122018', '#17281d']);
+    for (let x = 0; x < w; x += 6) A(c, 0.08, x, 0, 1, 92, '#4a6a50');
+    R(c, 0, 0, w, 4, '#070c08'); R(c, 0, 4, w, 1, '#2a3a2c');
+    // 墙上一幅暗色风景油画（不画可辨认的人像或徽记）
+    const px = Math.round(w * 0.2) - 14, py = 18;
+    R(c, px, py, 28, 22, '#6a5226'); R(c, px, py, 28, 1, '#a08040'); R(c, px + 2, py + 2, 24, 18, '#1a1a14');
+    R(c, px + 2, py + 2, 24, 8, '#26281e'); poly(c, [[px + 2, py + 13], [px + 9, py + 8], [px + 15, py + 12], [px + 21, py + 7], [px + 26, py + 11], [px + 26, py + 20], [px + 2, py + 20]], '#141810');
+    R(c, px + 2, py + 16, 24, 1, '#2a2c22');
+    // 窗（宽屏）：厚帘缝里漏出天光
+    if (L.wide) {
+      const wx = Math.round(w * 0.82), sk = SKY[tod] || SKY.day;
+      for (let i = 0; i < 30; i++) { const f = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(i * 1.15)); R(c, wx - 15 + i, 8, 1, 84, shade('#3a1a16', f)); }
+      R(c, wx - 1, 12, 2, 76, sk[sk.length - 1]); R(c, wx - 1, 12, 2, 20, sk[Math.max(0, sk.length - 2)]);
+      glow(c, wx, 50, 10, 40, sk[sk.length - 1], 0.12, 3);
+      R(c, wx - 18, 7, 36, 2, '#5a4420');
+    }
+    // 护墙板
+    wood(c, 0, 92, w, 70, '#2a1a10', 9, true); R(c, 0, 92, w, 2, '#4a3020'); R(c, 0, 94, w, 1, '#120a05');
+    for (let x = 6; x < w; x += 40) { R(c, x, 98, 30, 1, '#3a2616'); R(c, x, 98, 1, 50, '#3a2616'); R(c, x + 30, 98, 1, 50, '#140c06'); }
+    R(c, 0, 160, w, h - 160, '#100a06');
+    // 桌后的三位将军
+    const back = [{ x: cx - L.sp, top: 62, pose: 'point' }, { x: cx, top: 66, pose: 'lean' }, { x: cx + L.sp, top: 61, pose: 'cig' }];
+    back.forEach(g => generalF(c, g.x, g.top, yb, g.pose));
+    // 桌面 + 地图
+    poly(c, [[cx - hb, yb], [cx + hb, yb], [cx + hf, yf], [cx - hf, yf]], '#3a2414');
+    const pal = { paper: ['#d4c79e', '#b8ac86', '#978c6c', '#706750'], forest: ['#8c9c6a', '#74845a', '#5e6c4a', '#465238'], water: ['#7a98b4', '#64829c', '#506c84', '#3c5266'], road: ['#9a5a3a', '#844c30', '#6a3e28', '#52301e'], grid: ['#b8aa84', '#9c906e', '#807658', '#605844'] };
+    const RAD = [0.3, 1.1, 1.9, 2.6, 3.5, 4.3, 5.0, 5.8];
+    for (let y = yb + 2; y <= yf - 2; y++) {
+      const v = (y - yb) / (yf - yb), hw = hb + (hf - hb) * v, mv = (v - 0.05) / 0.9;
+      if (mv < 0 || mv > 1) continue;
+      for (let x = Math.round(cx - hw * 0.92); x <= Math.round(cx + hw * 0.92); x++) {
+        const u = (x - (cx - hw)) / (2 * hw), mu = (u - 0.04) / 0.92, dx = (mu - 0.5) * 1.5, dy = mv - 0.5, d = Math.sqrt(dx * dx + dy * dy);
+        let cl = 'paper';
+        if (noise2(mu * 7, mv * 4, 5) > 0.62 && d > 0.2) cl = 'forest';
+        if ((mu * 10) % 1 < 0.05 || (mv * 6) % 1 < 0.06) cl = 'grid';
+        if (Math.abs(d - 0.62) < 0.012 || Math.abs(d - 0.2) < 0.012) cl = 'road';
+        if (d > 0.2) { const an = Math.atan2(dy, dx) + Math.PI; for (const a of RAD) { let df = Math.abs(an - a); df = Math.min(df, Math.PI * 2 - df); if (df * d < 0.007) { cl = 'road'; break; } } }
+        if (Math.abs(mv - (0.5 + 0.14 * Math.sin(mu * 9 + 1) + 0.05 * Math.sin(mu * 23))) < 0.035) cl = 'water';
+        if (mu < 0.008 || mu > 0.992 || mv < 0.03 || mv > 0.97) cl = 'road';
+        const lx = (x - cx) / hf, lv = (v - 0.45) * 1.6, lit = clamp(1 - (lx * lx * 1.3 + lv * lv * 0.5), 0, 1);
+        P(c, x, y, pal[cl][clamp(3 - Math.floor(lit * 3.6 + bayer(x, y) * 0.9), 0, 3)]);
+      }
+    }
+    // 红色箭头汇向蓝色圆圈（白宫）
+    const WH = L.wh, starts = L.wide ? [[0.03, 0.1], [0.97, 0.15], [0.06, 0.92], [0.95, 0.9], [0.66, 0.02], [0.28, 0.98]] : [[0.03, 0.12], [0.97, 0.18], [0.08, 0.92], [0.93, 0.9], [0.6, 0.02]];
+    starts.forEach((s0, i) => {
+      const ex = WH.mu + (s0[0] - WH.mu) * 0.16, ey = WH.mv + (s0[1] - WH.mv) * 0.3;
+      const mx = (s0[0] + ex) / 2 + (s0[1] - ey) * 0.25 * (i % 2 ? 1 : -1), my = (s0[1] + ey) / 2 - (s0[0] - ex) * 0.12 * (i % 2 ? 1 : -1);
+      let prev = mp(L, s0[0], s0[1]), last = prev, pl = prev;
+      for (let j = 1; j <= 16; j++) {
+        const tt = j / 16, a = (1 - tt) * (1 - tt), b = 2 * (1 - tt) * tt, cc = tt * tt;
+        const p = mp(L, a * s0[0] + b * mx + cc * ex, a * s0[1] + b * my + cc * ey);
+        line(c, prev[0], prev[1], p[0], p[1], '#a81818', 2);
+        pl = prev; prev = p; last = p;
+      }
+      let ddx = last[0] - pl[0], ddy = last[1] - pl[1]; const dl = Math.hypot(ddx, ddy) || 1; ddx /= dl; ddy /= dl;
+      poly(c, [[last[0] + ddx * 4, last[1] + ddy * 4], [last[0] - ddx * 2 - ddy * 4, last[1] - ddy * 2 + ddx * 4], [last[0] - ddx * 2 + ddy * 4, last[1] - ddy * 2 - ddx * 4]], '#c02020');
+    });
+    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, p = mp(L, WH.mu + Math.cos(a) * 0.065 / 1.5, WH.mv + Math.sin(a) * 0.065); R(c, p[0], p[1], 2, 1, '#1a3aa8'); }
+    const wc = mp(L, WH.mu, WH.mv); R(c, wc[0] - 1, wc[1] - 1, 3, 2, '#2a4ac0');
+    // 手放在地图上 / 指示杆
+    const g0 = back[0], g1 = back[1], g2 = back[2];
+    R(c, g1.x - 15, yb + 3, 4, 2, GSKIN); R(c, g1.x + 13, yb + 3, 4, 2, GSKIN);
+    R(c, g0.x + 13, g0.top + 26, 3, 3, GSKIN); line(c, g0.x + 15, g0.top + 28, wc[0] - 6, wc[1] - 2, '#c8b080');
+    R(c, g2.x + 13, g2.top + 25, 3, 3, GSKIN); R(c, g2.x + 16, g2.top + 25, 3, 1, '#e8e4d8');
+    const at = mp(L, 0.78, 0.25);
+    fillEllipse(c, at[0], at[1], 4, 1, '#5a6064'); P(c, at[0] - 1, at[1] - 1, '#d8d0b8');
+    // 桌沿 + 桌腿
+    R(c, cx - hf, yf, hf * 2, 6, '#2a180c'); R(c, cx - hf, yf, hf * 2, 1, '#5a3a22'); R(c, cx - hf, yf + 6, hf * 2, 1, '#120a04');
+    for (const lx of [cx - hf + 6, cx + hf - 12]) { R(c, lx, yf + 7, 6, h - yf - 7, '#22140a'); R(c, lx, yf + 7, 1, h - yf - 7, '#4a2e18'); }
+    // 吊灯光锥 + 桌面光池
+    blend(c, 0.07, 'screen', () => poly(c, [[cx - 15, 38], [cx + 15, 38], [cx + hb + 22, yb + 20], [cx - hb - 22, yb + 20]], '#e8c880'));
+    blend(c, 0.06, 'screen', () => poly(c, [[cx - 10, 38], [cx + 10, 38], [cx + hb * 0.6, yb + 20], [cx - hb * 0.6, yb + 20]], '#ffe0a0'));
+    dglow(c, cx, (yb + yf) / 2 + 2, hb * 1.0, 24, '#ffe0a0', 0.4, 1.3);
+    // 吊灯
+    line(c, cx, 0, cx, 22, '#0a0a0a');
+    for (let j = 0; j <= 14; j++) { const hw = Math.round(3 + j * 0.85 + (j > 10 ? (j - 10) * 0.8 : 0)); R(c, cx - hw, 22 + j, hw * 2 + 1, 1, j < 3 ? '#2a4a36' : shade('#1c3426', 1 - j * 0.025)); P(c, cx - hw, 22 + j, '#3e6a4c'); }
+    R(c, cx - 18, 37, 37, 1, '#c8b070'); R(c, cx - 4, 38, 9, 2, '#fff0c0');
+    glow(c, cx, 39, 24, 6, '#fff0c0', 0.3, 3);
+    // 前景两位将军（背影）
+    if (L.wide) { generalB(c, Math.round(w * 0.075), 50, 1.7, 1, h); generalB(c, Math.round(w * 0.925), 54, 1.6, -1, h); }
+    else generalB(c, Math.round(w * 0.1), 52, 1.6, 1, h);
+    vignette(c, w, h, 1, 26);
+  },
+  anim(c, w, h, t) {
+    const L = modLay(w), cx = L.cx, g2x = cx + L.sp, at = mp(L, 0.78, 0.25);
+    P(c, g2x + 19, 61 + 25, (Math.sin(t * 2.3) > -0.2) ? '#ff7a30' : '#b04018');
+    wisp(c, g2x + 19, 85, t, 60, '#b8b4a6', 0.32, 1.3);
+    wisp(c, Math.round(at[0]) - 1, Math.round(at[1]) - 2, t + 3, 70, '#e0d8c0', 0.3, 4.1);
+    c.fillStyle = '#fff0c8';
+    for (let i = 0; i < 10; i++) {
+      const ph = (t * 0.03 + hash(i) ) % 1, y = 42 + ph * 66, x = cx + (hash(i + 20) - 0.5) * (20 + ph * 140) + Math.sin(t * 0.7 + i) * 3;
+      c.globalAlpha = 0.25 * Math.sin(ph * Math.PI); c.fillRect(Math.round(x), Math.round(y), 1, 1);
+    }
+    c.globalAlpha = 1;
+  },
+});
+
+/* ======================================================================
+   6. DACHA —— 松林中的别墅，清晨
+   ====================================================================== */
+function dachaLay(w) { const hw = Math.min(92, Math.round(w * 0.54)); return { gy: 130, hw, hx: Math.round(w / 2 - hw / 2), wallY: 98, peakY: 62, cx: Math.round(w / 2) }; }
+function treeline(c, w, base, hmin, hmax, col, seed, dens) {
+  const r = rng(seed);
+  for (let x = -8; x < w + 8; x += 2 + Math.floor(r() * 5 / dens)) {
+    const hh = hmin + Math.floor(r() * (hmax - hmin));
+    if (r() < 0.88) { const wm = hh * 0.2; for (let j = 0; j < hh; j++) { const p = j / hh, hw = Math.round(wm * p * (0.7 + ((j % 5) / 5) * 0.45)); R(c, x - hw, base - hh + j, hw * 2 + 1, 1, col); } }
+    else { R(c, x, base - hh, 1, hh, col); const n = 3 + Math.floor(r() * 3); for (let i = 0; i < n; i++) fillEllipse(c, x + Math.round((r() - 0.5) * 6), base - hh + 2 + Math.round(r() * hh * 0.25), 2 + Math.round(r() * 2), 2, col); }
+  }
+}
+function bigPine(c, x, yb, lk, seed, warm) {
+  const r = rng(seed), bark = shade('#5a3020', lk), barkL = shade(warm ? '#b0663a' : '#8a5a3a', lk), barkD = shade('#24120a', lk), tw = 5;
+  R(c, x, -2, tw, yb + 2, bark); R(c, x, -2, 1, yb + 2, barkD); R(c, x + tw - 2, -2, 2, yb + 2, barkL);
+  for (let y = 0; y < yb; y += 2 + Math.floor(r() * 4)) R(c, x + 1 + Math.floor(r() * 2), y, 2, 1, barkD);
+  const cc = shade('#0c1810', lk), cl = shade('#1c2e1e', lk);
+  for (let i = 0; i < 16; i++) {
+    const bx = x + 2 + Math.round((r() - 0.5) * 46), by = Math.round(r() * 48) - 4;
+    line(c, x + 2, by + 6, bx, by + 2, barkD);
+    fillEllipse(c, bx, by, 6 + r() * 6, 3 + r() * 2, cc); fillEllipse(c, bx + 1, by - 1, 3 + r() * 3, 1.5, cl);
+  }
+}
+function spruce(c, x, yb, hh, col, lit) {
+  for (let j = 0; j < hh; j++) {
+    const p = j / hh, hw = Math.round(hh * 0.22 * p * (0.65 + ((j % 6) / 6) * 0.5));
+    R(c, x - hw, yb - hh + j, hw * 2 + 1, 1, col);
+    if (j % 6 === 5) P(c, x + hw, yb - hh + j, lit);
+  }
+  R(c, x, yb, 1, 2, '#1a100a');
+}
+function volga(c, x, y, dir, skyc, lights) {
+  const X = i => dir > 0 ? x + 35 - i : x + i;
+  const run = (i0, i1, r, col) => { const a = X(i0), b = X(i1); R(c, Math.min(a, b), y - r, Math.abs(b - a) + 1, 1, col); };
+  const B = '#0a0a0e', BL = mix('#2a2c36', skyc, 0.35), G = mix(skyc, '#000', 0.55), CH = '#8a8a90';
+  c.globalAlpha = 0.5; fillEllipse(c, x + 18, y + 1, 21, 2, '#000'); c.globalAlpha = 1;
+  for (let r = 3; r <= 7; r++) run(1, 35, r, B);
+  run(2, 34, 8, BL); run(2, 34, 2, '#050507');
+  run(10, 28, 9, B); run(11, 27, 10, B); run(12, 26, 11, B); run(13, 25, 12, B); run(14, 24, 13, BL);
+  run(12, 18, 10, G); run(20, 26, 10, G); run(13, 18, 11, G); run(20, 25, 11, G);
+  P(c, X(14), y - 11, mix(G, '#ffffff', 0.25));
+  run(4, 10, 4, '#000'); run(25, 31, 4, '#000'); run(5, 9, 5, '#000'); run(26, 30, 5, '#000');
+  for (const wi of [7, 28]) { fillEllipse(c, X(wi), y - 2, 2.5, 2.5, '#050505'); P(c, X(wi), y - 2, CH); }
+  run(0, 2, 3, CH); run(0, 2, 4, CH); run(34, 36, 3, CH); run(34, 36, 4, CH);
+  run(3, 33, 6, '#3a3a40'); run(0, 1, 6, CH); run(0, 1, 7, '#5a5a60');
+  P(c, X(1), y - 6, lights ? '#f0e8b0' : '#b0b0a0'); P(c, X(35), y - 6, '#8a1010');
+  P(c, X(3), y - 9, CH); P(c, X(17), y - 8, CH); P(c, X(23), y - 8, CH);
+  if (lights) glow(c, X(-2), y - 6, 6, 3, '#f0e8b0', 0.3, 2);
+}
+Art.scene('dacha', {
+  base(c, w, h, o) {
+    const tod = o.tod || 'dawn', L = dachaLay(w), { gy, hx, hw, wallY, peakY, cx } = L, sk = SKY[tod] || SKY.dawn;
+    const lk = tod === 'day' ? 1 : tod === 'night' ? 0.45 : tod === 'dusk' ? 0.62 : 0.72, warm = tod === 'dawn' || tod === 'dusk', litWin = tod !== 'day';
+    grad(c, 0, 0, w, gy + 4, sk);
+    if (tod === 'night') { const r = rng(8); for (let i = 0; i < w * gy / 220; i++) P(c, r() * w, r() * gy * 0.6, r() < 0.2 ? '#8a8fa8' : '#3a3e52'); }
+    if (warm) dglow(c, w * 0.72, gy - 8, 110, 50, '#e0905a', 0.3, 1.5);
+    const fcol = mix(sk[sk.length - 2], '#0c1410', 0.55);
+    treeline(c, w, gy + 2, 30, 60, fcol, 11, 0.6);
+    blend(c, 0.12, 'screen', () => R(c, 0, gy - 24, w, 26, sk[sk.length - 1]));
+    treeline(c, w, gy + 4, 44, 88, mix(fcol, '#060a08', 0.55), 23, 1);
+    // 地面
+    grad(c, 0, gy + 2, w, h - gy - 2, [shade('#1e2618', lk), shade('#161c12', lk), shade('#10140c', lk)]);
+    const r = rng(3);
+    for (let i = 0; i < w * 0.9; i++) P(c, r() * w, gy + 3 + r() * (h - gy), shade(r() < 0.5 ? '#2a3420' : '#3a2a1a', lk));
+    poly(c, [[cx - 11, gy + 8], [cx + 11, gy + 8], [cx + 78, h], [cx - 78, h]], shade('#34302a', lk));
+    for (let i = 0; i < w * 1.2; i++) { const yy = gy + 8 + r() * (h - gy - 8), p = (yy - gy - 8) / (h - gy - 8), xx = cx + (r() - 0.5) * (22 + p * 150); P(c, xx, yy, shade(r() < 0.5 ? '#4a463c' : '#24221e', lk)); }
+    // 木屋
+    const baseY = gy + 6, log = shade('#4a3020', lk), logD = shade('#2a180e', lk), logL = shade(warm ? '#7a5034' : '#6a4630', lk);
+    c.globalAlpha = 0.4; R(c, hx - 4, baseY - 1, hw + 8, 4, '#000'); c.globalAlpha = 1;
+    for (let y = wallY; y < baseY; y++) { const j = (y - wallY) % 4; R(c, hx, y, hw, 1, j === 3 ? logD : j === 0 ? logL : log); }
+    for (let y = wallY + 1; y < baseY - 3; y += 4) { R(c, hx - 2, y, 3, 3, shade('#6a4a32', lk)); R(c, hx + hw - 1, y, 3, 3, shade('#6a4a32', lk)); P(c, hx - 1, y + 1, logD); P(c, hx + hw, y + 1, logD); }
+    R(c, hx - 1, baseY - 3, hw + 2, 3, shade('#3a3634', lk));
+    poly(c, [[hx + 2, wallY], [hx + hw - 2, wallY], [cx, peakY + 3]], shade('#3a2618', lk));
+    for (let x = hx + 4; x < hx + hw - 3; x += 3) { const yTop = peakY + 3 + Math.abs(x - cx) * (wallY - peakY - 3) / (cx - hx - 2); R(c, x, Math.ceil(yTop), 1, wallY - Math.ceil(yTop), shade('#2a1a10', lk)); }
+    // 烟囱
+    const chx = cx + Math.round(hw * 0.24), chy = Math.round(peakY + (chx - cx) * (wallY - peakY) / (hw / 2 + 8));
+    R(c, chx - 2, chy - 12, 5, 12, shade('#4a2a22', lk)); R(c, chx - 3, chy - 13, 7, 2, shade('#3a2a26', lk));
+    const roof = shade('#2c3a36', lk), trim = shade('#a8a08c', lk);
+    line(c, hx - 8, wallY + 3, cx, peakY, roof, 4); line(c, cx, peakY, hx + hw + 8, wallY + 3, roof, 4);
+    line(c, hx - 6, wallY + 5, cx, peakY + 3, trim); line(c, cx, peakY + 3, hx + hw + 6, wallY + 5, trim);
+    for (let x = hx - 4; x < hx + hw + 4; x += 3) { const yy = Math.round(peakY + 3 + Math.abs(x - cx) * (wallY + 2 - peakY) / (hw / 2 + 6)); if (yy < wallY + 5) P(c, x, yy + 1, trim); }
+    const win = (wx, wy, ww, wh2) => {
+      R(c, wx - 2, wy - 2, ww + 4, wh2 + 4, trim); P(c, wx + ww / 2, wy - 4, trim); R(c, wx - 1, wy - 3, ww + 2, 1, trim); R(c, wx - 3, wy + wh2 + 2, ww + 6, 1, trim);
+      if (litWin) { R(c, wx, wy, ww, wh2, '#d89a50'); R(c, wx, wy + Math.floor(wh2 / 2), ww, Math.ceil(wh2 / 2), '#e8b460'); R(c, wx, wy, 2, wh2, '#f0d090'); R(c, wx + ww - 2, wy, 2, wh2, '#f0d090'); }
+      else { R(c, wx, wy, ww, wh2, mix(sk[sk.length - 1], '#101418', 0.6)); R(c, wx + 1, wy + 1, 3, 1, mix(sk[sk.length - 1], '#fff', 0.2)); }
+      R(c, wx + Math.floor(ww / 2), wy, 1, wh2, shade('#4a3020', lk)); R(c, wx, wy + Math.floor(wh2 * 0.35), ww, 1, shade('#4a3020', lk));
+      if (litWin) glow(c, wx + ww / 2, wy + wh2 + 8, ww * 1.6, 8, '#f0a050', 0.12, 3);
+    };
+    win(hx + Math.round(hw * 0.2) - 6, wallY + 9, 12, 14); win(hx + Math.round(hw * 0.8) - 6, wallY + 9, 12, 14);
+    win(cx - 4, peakY + 16, 8, 9);
+    // 门廊
+    R(c, cx - 5, wallY + 10, 10, baseY - 3 - wallY - 10, shade('#2a1a10', lk)); R(c, cx - 4, wallY + 11, 3, 10, shade('#3a2416', lk)); R(c, cx + 1, wallY + 11, 3, 10, shade('#3a2416', lk));
+    if (litWin) R(c, cx + 4, wallY + 10, 1, baseY - 3 - wallY - 10, '#f0c070');
+    R(c, cx - 10, wallY + 5, 1, baseY - wallY - 5, trim); R(c, cx + 9, wallY + 5, 1, baseY - wallY - 5, trim);
+    poly(c, [[cx - 13, wallY + 6], [cx + 13, wallY + 6], [cx, wallY - 1]], roof); line(c, cx - 12, wallY + 6, cx + 12, wallY + 6, trim);
+    for (let i = 0; i < 3; i++) R(c, cx - 8 - i * 2, baseY - 3 + i * 2, 16 + i * 4, 2, shade(i % 2 ? '#4a3a2a' : '#5a4632', lk));
+    if (litWin) { P(c, cx, wallY + 7, '#fff0c0'); glow(c, cx, wallY + 8, 14, 10, '#f0c070', 0.2, 3); }
+    // 近景松树、云杉
+    spruce(c, hx - 8, gy + 10, 54, shade('#0e1a12', lk), shade('#2a3a26', lk));
+    spruce(c, hx + hw + 10, gy + 12, 46, shade('#0c1610', lk), shade('#2a3a26', lk));
+    bigPine(c, Math.round(w * 0.04), gy + 16, lk, 51, warm);
+    bigPine(c, w - Math.round(w * 0.04) - 6, gy + 18, lk, 77, warm);
+    // 伏尔加
+    volga(c, cx - 44, 156, -1, sk[sk.length - 1], tod !== 'day');
+    volga(c, cx + 4, 167, -1, sk[sk.length - 1], false);
+    const gcol = shade('#141418', lk);
+    R(c, cx + 46, 155, 3, 10, gcol); R(c, cx + 46, 152, 3, 3, shade('#5a4636', lk)); R(c, cx + 45, 152, 5, 1, gcol); R(c, cx + 46, 165, 1, 2, gcol); R(c, cx + 48, 165, 1, 2, gcol);
+    blend(c, 0.08, 'screen', () => R(c, 0, gy - 6, w, 18, tod === 'night' ? '#5a6478' : '#b8c0c8'));
+    vignette(c, w, h, 0.7, 24);
+  },
+  anim(c, w, h, t, o) {
+    const tod = o.tod || 'dawn', L = dachaLay(w), fc = tod === 'night' ? '#5a6478' : '#c0c8d0';
+    const chx = L.cx + Math.round(L.hw * 0.24), chy = Math.round(L.peakY + (chx - L.cx) * (L.wallY - L.peakY) / (L.hw / 2 + 8));
+    wisp(c, chx, chy - 14, t * 0.6, 40, fc, 0.22, 2);
+    const bands = [[L.gy - 16, 0.06, 6, 0.6], [L.gy + 2, 0.09, 8, 1], [L.gy + 20, 0.07, 7, 1.5], [L.gy + 40, 0.05, 9, 2.1]];
+    c.fillStyle = fc;
+    bands.forEach((b, bi) => {
+      for (let x = 0; x < w; x += 4) {
+        const xx = x - t * 2.2 * b[3], th = b[2] * (0.3 + noise1(xx * 0.03, bi + 3) * 1.1) + Math.sin(t * 0.4 + x * 0.02 + bi);
+        const yy = Math.round(b[0] - th / 2 + Math.sin(xx * 0.02 + bi) * 2);
+        c.globalAlpha = b[1]; c.fillRect(x, yy, 4, Math.max(1, Math.round(th)));
+        c.globalAlpha = b[1] * 0.8; c.fillRect(x, yy + Math.round(th * 0.3), 4, Math.max(1, Math.round(th * 0.4)));
+      }
+    });
+    c.globalAlpha = 1;
+  },
+});
+
+/* ======================================================================
+   7. FOROS —— 克里米亚海岸，被封锁的别墅
+   ====================================================================== */
+const FSKY = {
+  day: ['#4a6a8c', '#6a8aa8', '#8eaac0', '#b4c6d0', '#cfd8d8'],
+  dusk: ['#1a1230', '#341c46', '#62284a', '#a2404a', '#d8704a', '#f0a050'],
+  dawn: ['#1e2440', '#3e3a5a', '#7a5a70', '#c08078', '#e8b088'],
+  night: ['#04050c', '#080c1a', '#0e1428', '#161c34'],
+};
+const FSEA = { day: ['#a4b8c2', '#6a8aa0', '#3e5e78', '#2a4a62'], dusk: ['#c06a4a', '#6a3248', '#301a36', '#1a1024'], dawn: ['#c89088', '#6a5a70', '#3a3a58', '#22243a'], night: ['#1a2034', '#0e1424', '#080c18', '#05070e'] };
+function forosGeo(w, h) {
+  const hy = Math.round(h * 0.54);
+  return { hy,
+    coastX: y => w * (0.38 + 0.36 * clamp((y - hy) / (h - hy), 0, 1)) + (noise1(y * 0.2, 13) - 0.5) * 8,
+    landTop: x => hy + 2 - 40 * Math.pow(clamp(1 - x / (w * 0.38), 0, 1), 1.1) + (noise1(x * 0.1, 12) - 0.5) * 6,
+    sunX: Math.round(w * 0.78) };
+}
+function cypress(c, x, yb, hh, ww, col, lit, side) {
+  for (let j = 0; j < hh; j++) {
+    const p = j / hh, hw = (ww / 2) * (p < 0.15 ? 0.25 + p / 0.15 * 0.4 : p < 0.75 ? 0.65 + (p - 0.15) / 0.6 * 0.35 : 1 - (p - 0.75) * 0.9);
+    const r = Math.max(0, Math.round(hw)), y = yb - hh + j;
+    R(c, x - r, y, r * 2 + 1, 1, col);
+    if (((j * 7) % 5) < 3) P(c, x + side * r, y, lit);
+  }
+}
+function warship(c, x, y, L, col, colL, light) {
+  poly(c, [[x, y - 3], [x + L, y - 3], [x + L - 3, y], [x + 2, y]], col);
+  R(c, x + 1, y - 4, L - 4, 1, col);
+  const s0 = x + Math.round(L * 0.32);
+  R(c, s0, y - 6, Math.round(L * 0.32), 2, col); R(c, s0 + 2, y - 8, Math.max(2, Math.round(L * 0.14)), 2, col);
+  R(c, s0 + 3, y - 13, 1, 5, col); R(c, s0 + 3, y - 11, 2, 1, col); R(c, s0 + Math.round(L * 0.5), y - 10, 1, 3, col);
+  R(c, s0 + Math.round(L * 0.24), y - 7, 2, 3, col);
+  R(c, x + 3, y - 5, 3, 1, col); R(c, x + L - 7, y - 5, 3, 1, col);
+  R(c, x + 2, y - 3, L - 4, 1, colL);
+  if (light) P(c, s0 + 3, y - 14, light);
+}
+Art.scene('foros', {
+  base(c, w, h, o) {
+    const tod = o.tod || 'day', G = forosGeo(w, h), hy = G.hy, sk = FSKY[tod] || FSKY.day, sea = FSEA[tod] || FSEA.day;
+    grad(c, 0, 0, w, hy, sk);
+    const sunC = tod === 'dusk' ? '#f8b060' : tod === 'dawn' ? '#f0c0a0' : tod === 'night' ? '#d8dce8' : '#ffffff';
+    if (tod === 'night') {
+      const r = rng(19); for (let i = 0; i < w * hy / 120; i++) P(c, r() * w, r() * hy * 0.8, r() < 0.2 ? '#9a9eb8' : '#3a3e56');
+      glow(c, G.sunX, 26, 12, 12, '#8a90b0', 0.2, 3); fillEllipse(c, G.sunX, 26, 4, 4, '#dfe2ea'); P(c, G.sunX - 1, 25, '#b8bcc8');
+    } else if (tod === 'dusk') {
+      dglow(c, G.sunX, hy - 4, 110, 46, '#f09040', 0.55, 1.8); fillEllipse(c, G.sunX, hy - 3, 7, 7, '#f8c070'); fillEllipse(c, G.sunX, hy - 3, 5, 5, '#ffe0a0');
+    } else if (tod === 'dawn') {
+      dglow(c, G.sunX, hy - 2, 100, 36, '#f0b090', 0.45, 1.8); fillEllipse(c, G.sunX, hy - 1, 5, 4, '#fff0d0');
+    } else dglow(c, w * 0.85, 0, 110, 56, '#f0f4f4', 0.4, 1.6);
+    // 云
+    const cr = rng(29);
+    for (let i = 0; i < 6; i++) {
+      const cy = Math.round(10 + cr() * hy * 0.55), cx0 = Math.round(cr() * w), cl = Math.round(30 + cr() * 60);
+      const ccol = tod === 'dusk' ? '#a04a58' : tod === 'dawn' ? '#b08088' : tod === 'night' ? '#1a2034' : '#d8e0e4';
+      c.globalAlpha = tod === 'day' ? 0.35 : 0.55; R(c, cx0, cy, cl, 1, ccol); R(c, cx0 + 6, cy - 1, cl - 14, 1, ccol);
+      if (tod === 'dusk') { c.globalAlpha = 0.6; R(c, cx0 + 4, cy + 1, cl - 10, 1, '#f0905a'); }
+      c.globalAlpha = 1;
+    }
+    // 远山（克里米亚山脉，石灰岩峭壁）
+    const far = mix(sk[sk.length - 2], tod === 'night' ? '#05060c' : '#2a3040', tod === 'day' ? 0.45 : 0.6);
+    const cliff = mix(far, tod === 'dusk' ? '#f0905a' : tod === 'night' ? '#4a5068' : '#e8e4d8', tod === 'day' ? 0.35 : 0.22);
+    const forest = mix(far, '#1a2a1a', tod === 'day' ? 0.35 : 0.2);
+    for (let x = 0; x < w; x++) {
+      const xf = x / w, e = clamp(1 - xf / 0.64, 0, 1);
+      if (e <= 0) continue;
+      const pl = xf < 0.3 ? 64 : xf < 0.42 ? 64 - (xf - 0.3) / 0.12 * 34 : 30 * (1 - (xf - 0.42) / 0.22);
+      const hgt = pl + (noise1(x * 22 / w, 3) - 0.5) * 16 * Math.min(1, e * 2) + (noise1(x * 0.3, 4) - 0.5) * 5 * e;
+      if (hgt < 1) continue;
+      const top = Math.round(hy - hgt), cl = Math.round(6 + noise1(x * 0.3, 8) * 14 * e);
+      R(c, x, top, 1, hy - top + 1, forest);
+      for (let y = top; y < Math.min(hy, top + cl); y++) P(c, x, y, (noise1(x * 0.7, 9) > 0.45 || bayer(x, y) > (y - top) / cl) ? cliff : far);
+    }
+    blend(c, 1, 'screen', () => { c.fillStyle = sk[sk.length - 1]; for (let i = 0; i < 30; i++) { c.globalAlpha = (tod === 'day' ? 0.5 : 0.3) * Math.pow(1 - i / 30, 2); c.fillRect(0, hy - i, w, 1); } });
+    // 海
+    grad(c, 0, hy, w, h - hy, sea);
+    R(c, 0, hy, w, 1, mix(sk[sk.length - 1], '#ffffff', 0.15));
+    for (let y = hy + 2; y < h; y++) {
+      const p = (y - hy) / (h - hy), n = Math.round(w * 0.05 * (0.4 + p));
+      for (let i = 0; i < n; i++) { const x = Math.floor(hash2(y, i) * w), len = 2 + Math.floor(hash2(i, y) * (3 + p * 10)); A(c, 0.12, x, y, len, 1, hash2(y + 1, i) < 0.5 ? '#ffffff' : '#000000'); }
+    }
+    if (tod !== 'day') {
+      c.fillStyle = sunC;
+      for (let y = hy + 1; y < h; y++) {
+        const p = (y - hy) / (h - hy), sw2 = 4 + p * 30;
+        for (let i = 0; i < 2 + p * 3; i++) { if (hash2(y, i + 50) < 0.5) continue; const x = G.sunX + (hash2(i, y + 9) - 0.5) * sw2 * 2; c.globalAlpha = 0.35 * (1 - p * 0.5); c.fillRect(Math.round(x), y, 1 + Math.floor(hash2(y, i) * (2 + p * 5)), 1); }
+      }
+      c.globalAlpha = 1;
+      glow(c, G.sunX, hy + 4, 30, 6, sunC, 0.15, 3);
+    }
+    // 地平线上的军舰
+    const shipC = tod === 'day' ? '#6a7480' : tod === 'dusk' ? '#2a1a2e' : tod === 'dawn' ? '#4a3e52' : '#090b14';
+    const shipL = tod === 'day' ? '#8a949e' : mix(shipC, sunC, 0.25), ml = tod === 'night' ? '#e8e0c0' : null;
+    const ships = w >= 240 ? [[0.66, 22], [0.795, 14], [0.89, 27]] : [[0.63, 16], [0.82, 22]];
+    ships.forEach(s => warship(c, Math.round(w * s[0]), hy + 1, s[1], shipC, shipL, ml));
+    // 近岸山坡
+    const pts = [[0, h + 1]];
+    for (let x = 0; x <= w * 0.38; x += 2) pts.push([x, G.landTop(x)]);
+    for (let y = hy + 2; y <= h; y += 2) pts.push([G.coastX(y), y]);
+    pts.push([G.coastX(h), h + 1]);
+    const land = tod === 'day' ? '#2e3e2c' : tod === 'dusk' ? '#1e1824' : tod === 'dawn' ? '#2a2a32' : '#0a0c10';
+    poly(c, pts, land);
+    const landL = mix(land, tod === 'dusk' ? '#c07050' : tod === 'night' ? '#30384a' : '#9aa070', 0.18), rock = mix(land, '#a09a8a', tod === 'day' ? 0.4 : 0.22), landD = shade(land, 0.7);
+    for (let y = Math.round(hy - 52); y < h; y++) for (let x = 0; x < w * 0.75; x++) {
+      if (y < G.landTop(x) || x > G.coastX(y) - 1) continue;
+      const n = noise2(x * 0.14, y * 0.2, 7), b = bayer(x, y);
+      if (n > 0.6 && (n - 0.6) * 4 > b) P(c, x, y, landL); else if (n < 0.35 && (0.35 - n) * 4 > b) P(c, x, y, landD); else if (hash2(x, y) < 0.03) P(c, x, y, rock);
+    }
+    for (let y = hy + 2; y < h; y++) { const x = Math.round(G.coastX(y)); R(c, x - 3, y, 3, 1, rock); if (hash2(y, 3) < 0.5) P(c, x - 4, y, landD); }
+    // 福罗斯教堂（山脊上的小剪影）
+    const chX = Math.round(w * 0.12), chY = Math.round(G.landTop(chX));
+    R(c, chX - 2, chY - 4, 5, 4, shade(land, 0.8)); R(c, chX - 1, chY - 6, 3, 2, tod === 'night' ? '#4a4030' : '#c8a040'); P(c, chX, chY - 8, shade(land, 0.6)); P(c, chX, chY - 7, tod === 'night' ? '#4a4030' : '#c8a040');
+    // 白色别墅“曙光”
+    const dx = Math.round(w * 0.16) - (w >= 240 ? 0 : 14), dy = hy + 18;
+    const wt = tod === 'day' ? '#e4e2da' : tod === 'dusk' ? '#d0a088' : tod === 'dawn' ? '#c8a8a0' : '#4a4e5e';
+    const wtS = shade(wt, 0.68), wtL = mix(wt, '#ffffff', 0.3);
+    const glass = tod === 'day' ? '#3a5470' : tod === 'dusk' ? '#e09050' : tod === 'dawn' ? '#9a7a8a' : '#e0b060';
+    c.globalAlpha = 0.35; R(c, dx - 4, dy + 9, 52, 3, '#000'); c.globalAlpha = 1;
+    R(c, dx - 6, dy + 2, 36, 7, wtS); for (let i = 0; i < 36; i += 5) R(c, dx - 6 + i, dy + 2, 2, 7, wt); R(c, dx - 4, dy + 4, 30, 3, glass);
+    R(c, dx, dy - 6, 44, 8, wt); R(c, dx - 2, dy - 7, 48, 1, wtL); R(c, dx + 2, dy - 4, 40, 4, glass); for (let i = 4; i < 42; i += 5) R(c, dx + i, dy - 4, 1, 4, wtS);
+    R(c, dx, dy + 2, 44, 1, shade(wtS, 0.7));
+    for (let i = 0; i < 48; i += 2) P(c, dx - 2 + i, dy - 8, wtS);
+    R(c, dx + 8, dy - 15, 28, 8, wt); R(c, dx + 6, dy - 16, 32, 1, wtL); R(c, dx + 10, dy - 12, 24, 3, glass); for (let i = 3; i < 24; i += 4) R(c, dx + 10 + i, dy - 12, 1, 3, wtS);
+    for (let i = 0; i < 9; i++) R(c, dx + 44 + i, dy - 18, 1, 22, mix(wtL, wtS, i / 8));
+    R(c, dx + 43, dy - 19, 11, 1, wtL); for (let i = 1; i < 9; i += 3) R(c, dx + 44 + i, dy - 14, 1, 12, glass);
+    for (let i = 0; i < 14; i++) P(c, dx + 30 + i, dy + 9 + Math.round(i * 0.8), wtS);
+    if (tod === 'night') { glow(c, dx + 22, dy - 2, 30, 10, '#f0b060', 0.12, 3); }
+    // 柏树
+    const cyC = tod === 'day' ? '#1a2a1a' : tod === 'night' ? '#05070a' : '#140f18', cyL = mix(cyC, tod === 'dusk' ? '#e08050' : tod === 'night' ? '#202838' : '#6a8050', 0.35);
+    const cyp = [[-6, 10, 26, 5], [-12, 4, 20, 4], [54, 12, 24, 5], [60, 16, 30, 6], [20, 18, 16, 4], [-18, -8, 16, 4], [70, 8, 18, 4]];
+    cyp.forEach(q => cypress(c, dx + q[0], dy + q[1], q[2], q[3], cyC, cyL, tod === 'dusk' ? 1 : -1));
+    cypress(c, 6, h + 2, 74, 9, shade(cyC, 0.7), cyL, 1);
+    vignette(c, w, h, 0.5, 20);
+  },
+  anim(c, w, h, t, o) {
+    const tod = o.tod || 'day', G = forosGeo(w, h), hy = G.hy;
+    const gc = tod === 'dusk' ? '#ffd090' : tod === 'dawn' ? '#ffe0c8' : tod === 'night' ? '#c8d0e8' : '#f4f8fc';
+    const N = Math.round(w * 0.4);
+    c.fillStyle = gc;
+    for (let i = 0; i < N; i++) {
+      const p = hash(i * 3 + 1), y = Math.round(hy + 2 + p * p * (h - hy - 3));
+      const path = tod !== 'day' && i % 2 === 0;
+      let x = path ? G.sunX + (hash(i * 7 + 2) - 0.5) * (8 + p * p * 80) : hash(i * 5 + 3) * w;
+      x += Math.sin(t * 0.5 + i) * 1.5;
+      if (x < G.coastX(y) + 2) continue;
+      if (hash2(i, Math.floor(t * 3 + hash(i) * 10)) < 0.62) continue;
+      c.globalAlpha = path ? 0.9 : 0.6;
+      c.fillRect(Math.round(x), y, 1 + Math.floor(p * 3), 1);
+    }
+    c.fillStyle = '#e8eef0';
+    for (let y = hy + 3; y < h; y += 2) {
+      const q = hash2(y, Math.floor(t * 2 + y * 0.3));
+      if (q < 0.45) continue;
+      c.globalAlpha = 0.5 + q * 0.4; c.fillRect(Math.round(G.coastX(y)), y, 1 + Math.floor(q * 3), 1);
+    }
+    c.globalAlpha = 1;
+  },
+});
+})();
