@@ -63,6 +63,63 @@
     return true;
   }
 
+  // ---------- iOS：静音模式下也能听到 ----------
+  // iOS Safari 默认把 Web Audio 放在“环境音”通道，机身的静音开关一拨就听不到。
+  // iOS 17 起可以用 Audio Session API 把页面切到“播放”通道，像视频、音乐 App 一样不受静音开关影响；
+  // 更早的 iOS 没有这个接口，就在点击时循环播放一段无声的 <audio>，让整页进入播放通道。
+  // “播放”通道会暂停其他 App 正在放的音乐，所以只在背景音乐开着时这样做；
+  // 背景音乐关掉后恢复浏览器默认：音效跟随静音开关，也能和其他 App 的音乐一起放。
+  var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var tag = null;
+  function silentWav() {
+    var n = 4000, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+    function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
+    str(0, 'RIFF'); v.setUint32(4, 36 + n, true); str(8, 'WAVE'); str(12, 'fmt ');
+    v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+    str(36, 'data'); v.setUint32(40, n, true);
+    for (var i = 0; i < n; i++) v.setUint8(44 + i, 128);   // 8 位无符号 PCM，128 是静音
+    return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+  }
+  function quiet(p) { if (p && p.catch) p.catch(function () {}); }   // 吞掉 suspend/resume/play 的 Promise 拒绝
+  function setSession() {
+    var as = navigator.audioSession;
+    if (as) {
+      var type = Snd.musicOn ? 'playback' : 'auto';
+      try {
+        if (as.type === type) return;
+        as.type = type;
+        // 已经在播放的 AudioContext 要重新激活一次才会换到新通道
+        if (ctx && ctx.state === 'running') { var b = ctx.suspend(); if (b && b.then) quiet(b.then(function () { return ctx.resume(); })); }
+      } catch (e) {}
+      return;
+    }
+    if (!IOS) return;
+    if (Snd.musicOn && !document.hidden) {
+      if (!tag) {
+        tag = document.createElement('audio');
+        tag.src = silentWav(); tag.loop = true; tag.preload = 'auto';
+        tag.setAttribute('playsinline', ''); tag.setAttribute('x-webkit-airplay', 'deny');
+        tag.disableRemotePlayback = true;
+      }
+      if (tag.paused) { try { quiet(tag.play()); } catch (e) {} }
+    } else if (tag && !tag.paused) tag.pause();
+  }
+  if (navigator.audioSession) setSession();   // 在创建 AudioContext 之前就选好通道
+
+  // 切到别的 App、锁屏或换标签页时暂停声音，回来再继续
+  document.addEventListener('visibilitychange', function () {
+    try {
+      if (document.hidden) {
+        if (tag && !tag.paused) tag.pause();
+        if (ctx && ctx.state === 'running') quiet(ctx.suspend());
+      } else {
+        setSession();
+        if (ctx && ctx.state !== 'closed' && (Snd.musicOn || Snd.sfxOn)) quiet(ctx.resume());
+      }
+    } catch (e) {}
+  });
+
   // ---------- voices ----------
   function tone(dest, type, f, t, dur, vol, o) {
     o = o || {};
@@ -403,8 +460,11 @@
 
   // ---------- public ----------
   Snd.unlock = function () {
+    if (document.hidden) return;
+    setSession();
     if (!ensureCtx()) return;
-    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    // iOS 来电或切出去之后状态可能是 'interrupted'，同样要在点击时恢复
+    if (ctx.state !== 'running' && ctx.state !== 'closed') { try { quiet(ctx.resume()); } catch (e) {} }
     if (Snd.musicOn && want && !cur) startTrack(want);
   };
 
@@ -412,6 +472,7 @@
   Snd.toggleMusic = function () {
     Snd.musicOn = !Snd.musicOn;
     store(LS_MUSIC, Snd.musicOn);
+    setSession();
     if (Snd.musicOn) Snd.unlock();
     else if (ctx) killMusic();
     return Snd.musicOn;
