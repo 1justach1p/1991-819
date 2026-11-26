@@ -3,7 +3,7 @@
 (function () {
   'use strict';
 
-  var LS_KEY = '819_sound';
+  var LS_MUSIC = '819_music', LS_SFX = '819_sfx', LS_OLD = '819_sound';
   var AHEAD = 0.2;      // seconds scheduled ahead
   var PUMP_MS = 50;     // scheduler interval
   var XFADE = 1.0;      // crossfade seconds
@@ -17,9 +17,16 @@
   var fading = [];      // tracks being crossfaded out
   var timer = null;
 
-  // 默认开启；只有玩家手动关过才保持关闭。AudioContext 仍然要等第一次点击/按键才创建（浏览器的自动播放规则）。
-  var Snd = { on: true };
-  try { Snd.on = localStorage.getItem(LS_KEY) !== '0'; } catch (e) { Snd.on = true; }
+  // 背景音乐和交互音效分开开关，默认都开；只有玩家手动关过才保持关闭。
+  // 旧版只有一个“声音”开关（819_sound），关过的玩家两项都沿用关闭。
+  // AudioContext 仍然要等第一次点击/按键才创建（浏览器的自动播放规则）。
+  var Snd = { musicOn: true, sfxOn: true };
+  try {
+    var old = localStorage.getItem(LS_OLD) === '0';
+    var m = localStorage.getItem(LS_MUSIC), x = localStorage.getItem(LS_SFX);
+    Snd.musicOn = m === null ? !old : m !== '0';
+    Snd.sfxOn = x === null ? !old : x !== '0';
+  } catch (e) {}
 
   // ---------- helpers ----------
   function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
@@ -29,7 +36,9 @@
     var v = SEMI[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
     return 12 * (parseInt(m[3], 10) + 1) + v;
   }
-  function ready() { return Snd.on && ctx && ctx.state !== 'closed'; }
+  function alive() { return !!(ctx && ctx.state !== 'closed'); }
+  function ready() { return Snd.musicOn && alive(); }
+  function sfxReady() { return Snd.sfxOn && alive(); }
 
   function ensureCtx() {
     if (ctx) return true;
@@ -109,7 +118,7 @@
   }
 
   // ---------- SFX ----------
-  function S() { return ready() ? ctx.currentTime : -1; }
+  function S() { return sfxReady() ? ctx.currentTime : -1; }
 
   Snd.click = function () {
     var t = S(); if (t < 0) return;
@@ -396,15 +405,22 @@
   Snd.unlock = function () {
     if (!ensureCtx()) return;
     if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
-    if (Snd.on && want && !cur) startTrack(want);
+    if (Snd.musicOn && want && !cur) startTrack(want);
   };
 
-  Snd.toggle = function () {
-    Snd.on = !Snd.on;
-    try { localStorage.setItem(LS_KEY, Snd.on ? '1' : '0'); } catch (e) {}
-    if (Snd.on) { Snd.unlock(); }
+  function store(k, on) { try { localStorage.setItem(k, on ? '1' : '0'); } catch (e) {} }
+  Snd.toggleMusic = function () {
+    Snd.musicOn = !Snd.musicOn;
+    store(LS_MUSIC, Snd.musicOn);
+    if (Snd.musicOn) Snd.unlock();
     else if (ctx) killMusic();
-    return Snd.on;
+    return Snd.musicOn;
+  };
+  Snd.toggleSfx = function () {
+    Snd.sfxOn = !Snd.sfxOn;
+    store(LS_SFX, Snd.sfxOn);
+    if (Snd.sfxOn) Snd.unlock();
+    return Snd.sfxOn;
   };
 
   Snd.music = function (name) {

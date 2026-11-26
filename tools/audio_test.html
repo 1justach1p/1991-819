@@ -3,14 +3,15 @@
 <style>body{background:#111;color:#ccc;font-family:monospace;padding:16px}button{margin:4px;padding:8px 12px;background:#222;color:#eee;border:1px solid #555;cursor:pointer}</style>
 </head><body>
 <h3>Snd test</h3>
-<div><button id="tg"></button></div>
+<div><button id="tgm"></button><button id="tgs"></button></div>
 <h4>SFX</h4><div id="sfx"></div>
 <h4>Music</h4><div id="mus"></div>
 <script src="../js/audio.js"></script>
 <script>
-var tg = document.getElementById('tg');
-function lab(){ tg.textContent = 'Sound: ' + (Snd.on ? 'ON' : 'OFF') + ' (click to toggle)'; }
-tg.onclick = function(){ Snd.toggle(); lab(); };
+var tgm = document.getElementById('tgm'), tgs = document.getElementById('tgs');
+function lab(){ tgm.textContent = 'Music: ' + (Snd.musicOn ? 'ON' : 'OFF'); tgs.textContent = 'SFX: ' + (Snd.sfxOn ? 'ON' : 'OFF'); }
+tgm.onclick = function(){ Snd.toggleMusic(); lab(); };
+tgs.onclick = function(){ Snd.toggleSfx(); lab(); };
 lab();
 ['click','hover','select','tick','page','good','bad','endTurn','alarm'].forEach(function(n){
   var b = document.createElement('button'); b.textContent = n;

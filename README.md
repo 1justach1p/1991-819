@@ -32,6 +32,8 @@ python -m http.server 8820
 
 操作：鼠标；数字键选择；回车结束回合；Tab 切换地点；D 总统令；C 纪年；H 提示；Esc 菜单。
 
+背景音乐和交互音效可以分别开关：标题画面右上角，或者游戏中按 Esc 打开菜单。
+
 ## 史实来源
 
 事件注释中的史实经过逐条核查（核查报告见 `tools/factcheck_19aug.md`、`factcheck_20aug.md`、`factcheck_21aug.md`，隐藏势力与新结局见 `tools/factcheck_hidden.md`），主要依据：

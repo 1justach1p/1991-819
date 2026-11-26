@@ -74,8 +74,17 @@ function menuMove(dir) {
   for (let k = 0; k < MENU.length; k++) { msel = (msel + dir + MENU.length) % MENU.length; if (!(MENU[msel].off && MENU[msel].off())) break; }
   markMenu(); Snd.hover();
 }
-function setSoundLabel() { $('t-sound').textContent = '声音：' + (Snd.on ? '开' : '关'); }
-$('t-sound').onclick = () => { Snd.unlock(); Snd.toggle(); setSoundLabel(); Snd.click(); };
+const onOff = on => (on ? '开' : '关');
+function setSoundLabel() {
+  [['t-music', 'mm-music'], ['t-sfx', 'mm-sfx']].forEach(([a, b], i) => {
+    const txt = (i ? '音效：' : '音乐：') + onOff(i ? Snd.sfxOn : Snd.musicOn);
+    [a, b].forEach(id => { if ($(id)) $(id).textContent = txt; });
+  });
+}
+function toggleMusic() { Snd.unlock(); Snd.toggleMusic(); setSoundLabel(); Snd.click(); }
+function toggleSfx() { Snd.unlock(); Snd.toggleSfx(); setSoundLabel(); Snd.click(); }
+$('t-music').onclick = toggleMusic;
+$('t-sfx').onclick = toggleSfx;
 $('t-full').onclick = () => {
   const d = document, el = d.documentElement;
   if (d.fullscreenElement) { d.exitFullscreen(); return; }
@@ -600,11 +609,12 @@ function openLog() {
 }
 function openMenu() {
   modal('<h2>菜单</h2><div class="mbody mmenu">' +
-    '<div id="mm-back" data-def="1">继续游戏</div><div id="mm-chrono">历史纪年</div><div id="mm-sound">声音：' + (Snd.on ? '开' : '关') + '</div>' +
+    '<div id="mm-back" data-def="1">继续游戏</div><div id="mm-chrono">历史纪年</div><div id="mm-music">音乐：' + onOff(Snd.musicOn) + '</div><div id="mm-sfx">音效：' + onOff(Snd.sfxOn) + '</div>' +
     '<div id="mm-restart">重新开始</div><div id="mm-title">保存并回到标题</div></div>');
   $('mm-back').onclick = () => closeModal();
   $('mm-chrono').onclick = () => openChrono();
-  $('mm-sound').onclick = () => { Snd.unlock(); Snd.toggle(); setSoundLabel(); $('mm-sound').textContent = '声音：' + (Snd.on ? '开' : '关'); };
+  $('mm-music').onclick = toggleMusic;
+  $('mm-sfx').onclick = toggleSfx;
   $('mm-restart').onclick = () => { closeModal(); newGame(S && S.side, S && S.diff); };
   $('mm-title').onclick = () => { save(); closeModal(); showTitle(); };
 }
