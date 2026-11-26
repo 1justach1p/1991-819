@@ -49,7 +49,7 @@ const pick = arr => arr[Math.floor(rng() * arr.length)];
 
 function availableOpts(s) {
   const out = [];
-  for (const l of D.LOCS) for (const a of C.acts(s, l)) if (C.actStatus(s, l, a).ok) out.push({ kind: 'act', l, a, key: l.id + '.' + a.id });
+  for (const l of C.locs(s)) for (const a of C.acts(s, l)) if (C.actStatus(s, l, a).ok) out.push({ kind: 'act', l, a, key: l.id + '.' + a.id });
   for (const d of C.decrees(s)) if (C.decStatus(s, d).ok) out.push({ kind: 'dec', d, a: d, key: 'dec.' + d.id });
   return out;
 }
@@ -60,7 +60,7 @@ function runOpt(s, o) { return o.kind === 'act' ? C.doAct(s, o.l, o.a) : C.doDec
 const LOC_W = { lubyanka: 0.35, mvd: 0.25, mod: 0.3, ostankino: 0.3, garden: 0.3, mossovet: 0.15, echo: 0.15, leningrad: 0.2, world: 0.15 };
 const LOC_STEP = { lubyanka: [20, 35], mvd: [20, 12], mod: [30, 12], ostankino: [30, 18], garden: [40, 8], mossovet: [0, 15], echo: [0, 8], leningrad: [30, 8], world: [30, 5] };
 function V(s) {
-  if (s.lose) return -1e5;
+  if (s.lose || s.split) return -1e5;
   if (s.win) return 1e5;
   const t = s.turn, left = Math.max(0, NT - t);
   const nightNow = !!C.T(s).night;
@@ -99,6 +99,8 @@ function V(s) {
   if (F.blockade) v += 1;
   if (F.noblood) v += 3;
   if (F.embassy) v -= 10;
+  v -= 3 * Math.max(0, s.sep - 55);                 // 离心倾向：到 100 两边都输
+  if (F.reserve) v += 4; if (F.treaty) v += 6;
   // 解锁价值：玩家看得到“需要第59号令/第61号令”的提示
   if (s.dec.d59 && !s.dec.d61) v += 10;
   if (s.dec.d61 && !s.dec.d63) v += 6;
@@ -120,13 +122,15 @@ const GK_LOC_W = { lubyanka: 0.45, mvd: 0.25, mod: 0.3, ostankino: 0.3, garden: 
 const GK_LOC_STEP = { lubyanka: [20, 40, 2.2], mvd: [20, 4, 1.1], mod: [30, 4, 3], ostankino: [30, 4, 3], garden: [40, 3, 0.9], mossovet: [0, 3, 1.1], echo: [0, 2, 2], leningrad: [30, 3, 4.2], world: [30, 2, 1.2] };
 const assaultP = s => 1 - C.holdChance(s); // 白宫陷落的概率（进攻力量低于门槛 → 0）
 function Vgk(s) {
-  if (s.lose || s.gkEnd) return GK_WIN;
+  if (s.split) return -GK_WIN;
+  if (s.lose || s.gkEnd) return C.endingId(s) === 'junta' ? -GK_WIN : GK_WIN;
   if (s.win) return -GK_WIN;
   const t = s.turn;
   const g = k => C.good(s, k); // gk：leg/crowd/def/tanks/voice/army → −1，res/storm → +1
   let v = 0;
   // 决心：见底就是“瓦解”；第17回合结束时 > 60 才会有最后一次强攻
   v += g('res') * 3 * s.res - 5 * Math.max(0, 25 - s.res);
+  v -= 3 * Math.max(0, s.sep - 55) + 4 * Math.max(0, s.hard - 45); // 离心倾向、强硬派：过线就输
   if (t >= 15) v += 4 * Math.min(12, Math.max(0, s.res - 48)); // 撑到最后：决心 > 60 才能再试一次
   // 强攻准备：凌晨三点之前最值钱；之后只对最后一次强攻有用
   v += g('storm') * (!s.assaultDone && t <= 14 ? 2.2 : 0.6) * s.storm;
@@ -295,8 +299,10 @@ function runStrategy(strat) {
     tunnel: 0, blood: 0, thx: [], minCrowd: [], minLeg: [], acts: {}, actGames: {}, pin: {}, pinN: 0, early: 0, late: 0, cap: 0, traj: [], ev: {}, wins: 0, loses: 0, none: 0, fallenByTurn: {} };
   for (let i = 0; i < N; i++) {
     const g = playGame(strat), s = g.s;
+    R.endings = R.endings || {}; R.endings[C.over(s) ? C.endingId(s) : 'none'] = (R.endings[C.over(s) ? C.endingId(s) : 'none'] || 0) + 1;
     if (s.win) { R.wins++; R.win[s.win] = (R.win[s.win] || 0) + 1; if (s.winTurn <= 12) R.early++; if (s.winTurn >= 13) R.late++; }
     else if (s.lose) { R.loses++; R.lose[s.lose] = (R.lose[s.lose] || 0) + 1; }
+    else if (s.split) R.split = (R.split || 0) + 1;
     else R.none++;
     const et = s.win ? s.winTurn : s.turn;
     R.endTurn[et] = (R.endTurn[et] || 0) + 1;
@@ -330,7 +336,9 @@ function gkTally(R, g, s) {
     gamesLaunched: 0, pFallen: [], pFailed: [], turns: 0, maxStreak: {}, kindOutcome: {}, avail: {} };
   for (const k in g.avail) inc(G.avail, k, g.avail[k]);
   const et = s.gkEnd || s.win ? s.winTurn : s.turn;
-  if (s.lose || s.gkEnd) { G.wins++; inc(G.win, C.endingId(s)); }
+  const eid = C.over(s) ? C.endingId(s) : null;
+  if (eid === 'junta' || eid === 'split') { G.loses++; inc(G.lose, eid); }
+  else if (s.lose || s.gkEnd) { G.wins++; inc(G.win, eid); }
   else if (s.win) { G.loses++; inc(G.lose, s.win); }
   else G.none++;
   inc(G.endTurn, et);
@@ -359,6 +367,7 @@ function gkReport(strat, R) {
   L.push('=== gk ' + strat + '  (N=' + R.n + ', seed=' + SEED + ') ===');
   L.push('committee WIN ' + pct(G.wins, R.n) + '  [' + list(G.win) + ']');
   L.push('committee LOSE ' + pct(G.loses, R.n) + '  [' + list(G.lose) + ']' + (G.none ? '  UNRESOLVED ' + G.none : ''));
+  L.push('endings: ' + Object.entries(R.endings || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pct(v, R.n)).join(', '));
   L.push('early endings (turn<=12): ' + pct(G.earlyN, R.n) + '  [' + list(G.early) + ']');
   L.push('end turn: ' + Object.keys(G.endTurn).sort((a, b) => a - b).map(k => k + ':' + pct(G.endTurn[k], R.n)).join(' '));
   L.push('assault results (per game): ' + list(G.th));
@@ -414,6 +423,7 @@ function report(strat, R) {
   L.push('=== ' + strat + '  (N=' + R.n + ', seed=' + SEED + ') ===');
   L.push('win ' + pct(R.wins, R.n) + '  [' + Object.entries(R.win).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pct(v, R.n)).join(', ') + ']');
   L.push('lose ' + pct(R.loses, R.n) + '  [' + Object.entries(R.lose).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pct(v, R.n)).join(', ') + ']' + (R.none ? '  UNRESOLVED ' + R.none : ''));
+  L.push('endings: ' + Object.entries(R.endings || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pct(v, R.n)).join(', '));
   L.push('early collapse/win (winTurn<=12): ' + pct(R.early, R.n) + '   late win (winTurn>=13): ' + pct(R.late, R.n));
   L.push('end turn: ' + Object.keys(R.endTurn).sort((a, b) => a - b).map(k => k + ':' + pct(R.endTurn[k], R.n)).join(' '));
   L.push('assault: ' + Object.entries(R.th).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + pct(v, R.n)).join(', '));

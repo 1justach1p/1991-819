@@ -99,6 +99,7 @@ function chooseSide() {
     '</div><div class="diffs"><span class="dl">难度</span>' +
     Object.keys(C.DIFFS).map(k => '<span class="dbtn' + (k === pickDiff ? ' on' : '') + '" data-d="' + k + '">' + C.DIFFS[k].n + '</span>').join('') +
     '<span class="dd" id="sd-dd">' + esc(C.DIFFS[pickDiff].d) + '</span></div>' +
+    (hintsOn() ? '<div class="hint-on">提示已解锁：在地图上按 H，或点底栏的“提示”，查看对眼下局势的建议。</div>' : '') +
     '<div class="mfoot"><div class="btn" data-def="1" id="sd-cancel">返回</div></div>');
   document.querySelectorAll('.diffs .dbtn').forEach(b => b.onclick = () => {
     pickDiff = b.dataset.d; try { localStorage.setItem('819_diff', pickDiff); } catch (e) {}
@@ -235,11 +236,12 @@ function pickChoice(i) {
 
 /* ================= 地图 ================= */
 let selLoc = 'wh', mapDrawn = false;
-const LABEL = { wh: 'l', mossovet: 'l', kremlin: 'r', lubyanka: 'r', mod: 'b', mvd: 'r', ostankino: 'r', echo: 't', garden: 'b' };
-const INSET = { tl: [12, 12], bl: [12, 448], br: [556, 448] };
+const LABEL = { wh: 'l', mossovet: 'l', kremlin: 't', lubyanka: 'r', mod: 'b', mvd: 'r', ostankino: 'l', echo: 't', garden: 'b', birzha: 'r', oldsq: 'r' };
+const INSET = { tl: [12, 12], tl2: [12, 84], tr: [556, 12], bl: [12, 448], br: [556, 448] };
 
 function sideOf(l) {
   if (l.special === 'foros') return S.f.gorbyContact ? 'neu' : 'iso';
+  if (l.special === 'party') return 'theirs';
   const v = S.loc[l.id];
   return v >= 10 ? 'ours' : v <= -10 ? 'theirs' : 'neu';
 }
@@ -247,6 +249,7 @@ function loyText(l) {
   if (l.id === 'wh') return '我方总部';
   if (l.id === 'kremlin') return '委员会总部';
   if (l.special === 'foros') return S.f.gorbyContact ? '已取得联系' : '与外界隔绝';
+  if (l.special === 'party') return '强硬派 ' + S.hard;
   const v = S.loc[l.id];
   return v >= 40 ? '支持白宫' : v >= 10 ? '倾向白宫' : v > -10 ? '动摇' : v > -40 ? '倾向委员会' : '效忠委员会';
 }
@@ -258,8 +261,17 @@ function showMap() {
   if (!mapDrawn) { A().map($('map-cv')); mapDrawn = !!window.Art; }
   Snd.music(S.turn >= 12 && S.turn <= 14 ? 'tense' : 'game');
   endConfirm = false;
-  if (!C.loc(selLoc)) selLoc = hqOf(S.side);
+  if (!C.loc(selLoc) || !C.visible(S, C.loc(selLoc))) selLoc = hqOf(S.side);
+  const vis = C.locs(S).map(l => l.id);
+  if (!S.known) S.known = vis.filter(id => !C.loc(id).show);
+  const fresh = vis.filter(id => !S.known.includes(id));
+  S.known = vis;
+  $('b-hint').classList.toggle('hidden', !hintsOn());
   renderMap();
+  if (fresh.length) {
+    selLoc = fresh[0]; renderPts(); renderSide();
+    toast('地图上出现了新的地点', fresh.map(id => C.loc(id).n).join('、') + '。', null, true);
+  }
 }
 function renderMap() { renderTop(); renderTimeline(); renderPts(); renderUnits(); renderSide(); renderLog(); renderBottom(); }
 
@@ -310,7 +322,7 @@ function renderTimeline() {
 }
 function renderPts() {
   const box = $('map-pts'); box.innerHTML = '';
-  D.LOCS.forEach(l => {
+  C.locs(S).forEach(l => {
     const side = sideOf(l), sel = l.id === selLoc ? ' sel' : '';
     const bar = '<div class="bar"><i style="width:' + loyPct(l) + '%"></i><u></u></div>';
     let el;
@@ -324,7 +336,7 @@ function renderPts() {
       el.querySelector('.act-dot') && Object.assign(el.querySelector('.act-dot').style, { position: 'absolute', right: '4px', top: '4px', width: '6px', height: '6px', background: 'var(--accent)' });
     } else {
       el = h('div', 'pt ' + (LABEL[l.id] || 'r') + ' ' + side + sel + (l.fixed != null ? ' hq' : ''),
-        '<div class="mk"></div><div class="lb"><div class="nm">' + esc(l.n) + '</div><div class="ru">' + esc(l.ru) + '</div>' + bar + '</div>');
+        '<div class="mk"></div><div class="lb"><div class="nm">' + esc(l.n) + '</div><div class="ru">' + esc(l.ru) + '</div>' + (l.special ? '' : bar) + '</div>');
       el.style.left = (l.x * 2) + 'px'; el.style.top = (l.y * 2) + 'px';
       if (anyAct(l)) el.querySelector('.mk').appendChild(h('div', 'act-dot'));
     }
@@ -422,6 +434,8 @@ function renderSide() {
     '<div class="t3 ' + ({ ours: 'g', theirs: 'b', neu: 'w', iso: 'n' })[sideOf(l)] + '">' + loyText(l) + (l.fixed == null && !l.special ? '（' + (S.loc[l.id] > 0 ? '+' : '') + S.loc[l.id] + '）' : '') + '</div>'));
   card.appendChild(hd);
   if (l.fixed == null && !l.special) card.appendChild(h('div', '', '<div class="lbar"><i style="width:' + loyPct(l) + '%"></i><u></u></div><div class="lbl2"><span>效忠委员会</span><span>支持白宫</span></div>'));
+  if (l.id === 'republics') card.appendChild(h('div', 'xmeter', meter('storm' + (S.sep >= 70 ? ' hot' : ''), '离心倾向', S.sep) ));
+  if (l.special === 'party') card.appendChild(h('div', 'xmeter', meter('storm' + (S.hard >= 50 ? ' hot' : ''), '强硬派', S.hard)));
   const ldesc = C.locDesc(S, l);
   const ds = h('div', 'desc', esc(ldesc)); ds.title = ldesc; card.appendChild(ds);
   const acts = h('div', 'acts');
@@ -486,6 +500,8 @@ function endTurnClick() {
   endConfirm = false;
   $('toast').classList.add('hidden');
   const t0 = T(), before = { leg: S.leg, crowd: S.crowd, def: S.def, tanks: S.tanks, voice: S.voice, army: S.army, res: S.res, storm: S.storm };
+  if (S.f.repShown) before.sep = S.sep;
+  if (S.f.party) before.hard = S.hard;
   Snd.endTurn();
   const out = C.endTurn(S);
   save();
@@ -570,7 +586,7 @@ function openAbout() {
     '<p>你可以选择两个阵营之一。白宫一方：每回合（约三小时）有 3 条指令，在地图上选择地点采取行动或签署总统令，坚持到委员会的决心瓦解，别让人群散去、别失去合法性，并且挺过8月21日凌晨三点。</p>' +
     '<p>委员会一方：同一张地图、同样的三天，目标相反——压住电视和人群、稳住将军们的决心，决定何时下令“雷霆”。这是一条假如历史改写的路线。</p>' +
     '<p>操作：鼠标点击；数字键选择选项/行动；回车结束回合；Tab 切换地点；D 总统令；C 历史纪年；Esc 菜单。</p>' +
-    '<p>本作是一部原创的历史题材同人作品：玩法类型与画面风格参考了同类回合制像素策略游戏，所有代码、像素画、文字与音乐均为原创（音乐主题改编自柴可夫斯基《天鹅湖》，已属公有领域）。事件以史实为基础，但游戏中的数值与分支是虚构的。</p>' +
+    '<p>本作是一部原创的历史题材同人作品：玩法类型与画面风格参考了同类回合制像素策略游戏，所有代码、像素画、文字与音乐均为原创；标题曲是柴可夫斯基《天鹅湖》组曲第1首 Scène 的芯片音乐编配，音符依据尤尔根松1900年首版总谱（已属公有领域）。事件以史实为基础，但游戏中的数值与分支是虚构的。</p>' +
     '<p>史实注释的主要依据：Р. 皮霍亚《苏联：权力史，1945—1991》；J. B. Dunlop《The Rise of Russia and the Fall of the Soviet Empire》（1993）；S. Plokhy《The Last Empire》（2014）；V. Zubok《Collapse》（2021）；В. 斯捷潘科夫、Е. 利索夫《克里姆林宫阴谋》（1992，经国际文传电讯社重刊的节选）；紧急委员会案起诉书节选；叶利钦总统令与紧急委员会文件原文（克里姆林宫网站、戈尔巴乔夫基金会、叶利钦中心）；1991年8月俄新社、Postfactum、国际文传电讯社的电讯和《俄罗斯报》《消息报》《生意人报》的报道。各来源说法不一时，注释中会注明。</p>' +
     '</div><div class="mfoot"><div class="btn" data-def="1" id="ab-close">关闭</div></div>');
   $('ab-close').onclick = () => { closeModal(); Snd.click(); };
@@ -592,6 +608,26 @@ function openMenu() {
   $('mm-restart').onclick = () => { closeModal(); newGame(S && S.side, S && S.diff); };
   $('mm-title').onclick = () => { save(); closeModal(); showTitle(); };
 }
+/* ---------- 提示：第一次失败之后解锁 ---------- */
+const hintsOn = () => { try { return localStorage.getItem('819_hints') === '1'; } catch (e) { return false; } };
+function openHints() {
+  const adv = C.advice(S), rules = C.rules(S);
+  modal('<h2>提示</h2><div class="msub">' + dateLong() + ' · 根据眼下的局势</div><div class="mbody hints">' +
+    adv.map(x => '<div class="hint-row ' + x.c + '">' + esc(x.t) + '</div>').join('') +
+    '<div class="hint-rules"><div class="lbl">规则要点</div>' + rules.map(r => '<p>' + esc(r) + '</p>').join('') + '</div>' +
+    '</div><div class="mfoot"><div class="btn" data-def="1" id="hint-close">关闭</div></div>');
+  $('hint-close').onclick = () => { closeModal(); Snd.click(); };
+}
+function openReview() {
+  const gk = C.isGK(S), id = C.endingId(S), pre = gk ? 'end_gk_' : 'end_';
+  const found = getChrono().filter(x => x.startsWith(pre) && (gk || !x.startsWith('end_gk_'))).map(x => x.slice(pre.length));
+  modal('<h2>复盘</h2><div class="msub">' + esc(C.ending(S).title) + ' · ' + C.dif(S).n + '</div><div class="mbody hints">' +
+    C.review(S, id, found).map(p => '<div class="hint-row">' + esc(p) + '</div>').join('') +
+    '</div><div class="mfoot"><div class="btn" data-def="1" id="rv-close">关闭</div></div>');
+  $('rv-close').onclick = () => { closeModal(); Snd.click(); };
+}
+$('b-hint').onclick = () => { Snd.click(); openHints(); };
+$('e-review').onclick = () => { Snd.click(); openReview(); };
 $('b-menu').onclick = () => { Snd.click(); openMenu(); };
 $('b-dec').onclick = () => { Snd.click(); openDecrees(); };
 $('b-chrono').onclick = () => { Snd.click(); openChrono(); };
@@ -608,8 +644,11 @@ function showEnding() {
   A().mount($('end-cv'), E.scene);
   Snd.music(E.good && !gk ? 'win' : 'lose');
   const k = $('end-kind');
-  k.textContent = gk ? (E.good ? '结局 · 政变得手' : '结局 · 政变失败') : (E.good ? '结局 · 政变失败' : '结局 · 白宫失守');
-  k.className = 'end-kind' + (E.good ? '' : ' lose');
+  const kind = E.kind || (gk ? (E.good ? '结局 · 政变得手' : '结局 · 政变失败') : (E.good ? '结局 · 政变失败' : '结局 · 白宫失守'));
+  k.textContent = E.hidden ? kind.replace(/^结局/, '隐藏结局') : kind;
+  k.className = 'end-kind' + (E.good ? '' : ' lose') + (E.hidden ? ' hidden-end' : '');
+  if (!E.good) { try { localStorage.setItem('819_hints', '1'); } catch (e) {} }
+  $('e-review').classList.toggle('hidden', !hintsOn());
   $('end-title').textContent = E.title;
   $('end-sub').textContent = E.sub;
   $('end-text').innerHTML = E.text(S).map(p => '<p>' + esc(p) + '</p>').join('');
@@ -660,9 +699,10 @@ document.addEventListener('keydown', e => {
     else if (k === 'Escape') openMenu();
     else if (k === 'd' || k === 'D') openDecrees();
     else if (k === 'c' || k === 'C') openChrono();
+    else if ((k === 'h' || k === 'H') && hintsOn()) openHints();
     else if (k === 'Tab') {
-      const i = D.LOCS.findIndex(x => x.id === selLoc);
-      selLoc = D.LOCS[(i + (e.shiftKey ? -1 : 1) + D.LOCS.length) % D.LOCS.length].id;
+      const V = C.locs(S), i = V.findIndex(x => x.id === selLoc);
+      selLoc = V[(i + (e.shiftKey ? -1 : 1) + V.length) % V.length].id;
       Snd.click(); renderPts(); renderSide();
     }
   } else if (screen === 's-end') {

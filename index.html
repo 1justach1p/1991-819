@@ -19,7 +19,7 @@
 @font-face { font-family: 'Silkscreen'; font-style: normal; font-weight: 400; font-display: swap;
   src: url('fonts/Silkscreen-Regular.ttf') format('truetype'); }
 </style>
-<link rel="stylesheet" href="css/style.css?v=4">
+<link rel="stylesheet" href="css/style.css?v=5">
 </head>
 <body>
 <div id="stage">
@@ -99,6 +99,7 @@
     </div>
     <div class="bottombar">
       <div class="log" id="m-log" title="点击查看完整记录"></div>
+      <div class="bbtn hint hidden" id="b-hint">提示<small>H</small></div>
       <div class="bbtn" id="b-menu">菜单<small>Esc</small></div>
       <div class="bbtn" id="b-dec">总统令<small id="b-dec-n">D</small></div>
       <div class="bbtn" id="b-chrono">纪年<small>C</small></div>
@@ -120,6 +121,7 @@
       <div class="end-tags" id="end-tags"></div>
       <div class="end-btns">
         <div class="btn" id="e-again">再来一次</div>
+        <div class="btn hidden" id="e-review">复盘</div>
         <div class="btn" id="e-chrono">历史纪年</div>
         <div class="btn" id="e-title">回到标题</div>
       </div>
@@ -130,15 +132,16 @@
   <div class="scan"></div>
 </div>
 
-<script src="js/data.js?v=4"></script>
-<script src="js/data_gk.js?v=4"></script>
-<script src="js/core.js?v=4"></script>
-<script src="js/art.js?v=4"></script>
-<script src="js/art_wh.js?v=4"></script>
-<script src="js/art_city.js?v=4"></script>
-<script src="js/art_rooms.js?v=4"></script>
-<script src="js/art_faces_map.js?v=4"></script>
-<script src="js/audio.js?v=4"></script>
-<script src="js/game.js?v=4"></script>
+<script src="js/data.js?v=5"></script>
+<script src="js/data_gk.js?v=5"></script>
+<script src="js/core.js?v=5"></script>
+<script src="js/hints.js?v=5"></script>
+<script src="js/art.js?v=5"></script>
+<script src="js/art_wh.js?v=5"></script>
+<script src="js/art_city.js?v=5"></script>
+<script src="js/art_rooms.js?v=5"></script>
+<script src="js/art_faces_map.js?v=5"></script>
+<script src="js/audio.js?v=5"></script>
+<script src="js/game.js?v=5"></script>
 </body>
 </html>

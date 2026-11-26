@@ -21,9 +21,17 @@ C.decrees = s => (C.isGK(s) ? GKS().decrees : D.DECREES);
 C.who = (s, l) => (C.isGK(s) && GKS().who && GKS().who[l.id]) || l.who;
 C.locDesc = (s, l) => (C.isGK(s) && GKS().locDesc && GKS().locDesc[l.id]) || l.desc;
 /* 某项数值增加对当前玩家是否有利：1 / -1 */
-C.good = (s, k) => (D.STATS[k] ? D.STATS[k].good : 1) * (C.isGK(s) && k !== 'orders' ? -1 : 1);
+C.good = (s, k) => (D.STATS[k] ? D.STATS[k].good : 1) * (C.isGK(s) && k !== 'orders' && !(D.STATS[k] && D.STATS[k].both) ? -1 : 1);
 C.locGood = s => (C.isGK(s) ? -1 : 1);
-C.over = s => !!(s.win || s.lose || s.gkEnd);
+C.over = s => !!(s.win || s.lose || s.gkEnd || s.split);
+/* 隐藏势力：地点只在满足条件、且属于当前阵营时出现在地图上 */
+C.visible = (s, l) => (!l.side || l.side === s.side) && (!l.show || !!l.show(s));
+C.locs = s => D.LOCS.filter(l => C.visible(s, l));
+C.SPLIT = 100;      // 离心倾向到 100：各共和国各奔东西，两边都输
+C.JUNTA_WIN = 60;   // 委员会获胜时强硬派 ≥ 60：结局变成“军政府”
+C.JUNTA = 100;      // 强硬派到 100：立即“军政府”
+/* 委员会撑到8月26日、让最高苏维埃批准紧急状态的条件 */
+C.sovietReady = s => !!(s.dec.gSoviet && s.f.lukyanov && s.f.soyuz && !s.f.assaultBlood && !s.f.blood && s.res >= 50);
 
 /* ---------- 难度 ----------
    所有参数都按“对玩家有利”的方向定义，两个阵营通用：
@@ -41,7 +49,7 @@ C.newState = function (side, diff) {
     diff: C.DIFFS[diff] ? diff : 'normal',
     side: side === 'gk' ? 'gk' : 'wh',
     turn: 0, orders: D.ORDERS,
-    leg: 50, crowd: 0, def: 6, tanks: 0, voice: 10, army: 20, res: 80, storm: 10,
+    leg: 50, crowd: 0, def: 6, tanks: 0, voice: 10, army: 20, res: 80, storm: 10, sep: 10, hard: 0,
     loc: {}, f: {}, dec: {}, used: {}, cd: {}, seen: {},
     log: [], queue: [], peak: 0, prev: null, win: null, lose: null, winTurn: null,
   };
@@ -61,6 +69,8 @@ C.norm = function (s) {
   s.res = clamp(Math.round(s.res), 0, 100);
   s.storm = clamp(Math.round(s.storm), 0, 100);
   s.tanks = clamp(Math.round(s.tanks), 0, 30);
+  s.sep = clamp(Math.round(s.sep || 0), 0, 100);
+  s.hard = clamp(Math.round(s.hard || 0), 0, 100);
   s.crowd = clamp(Math.round(s.crowd / 10) * 10, 0, 250000);
   s.orders = Math.max(0, s.orders);
   if (s.crowd > s.peak) s.peak = s.crowd;
@@ -272,7 +282,7 @@ C.SPECIAL = {
     title: '街垒', sub: '强攻被挡住了',
     text: s => ['凌晨，装甲车冲向街垒。燃烧瓶、无轨电车、手拉手的人墙，还有调转了炮口的坦克。',
       '进攻在第一道防线前停了下来。代价是鲜血。', '（进攻力量 ' + s.th.a + '，防御力量 ' + s.th.d + ' + 运气）'],
-    pre: { res: -25, storm: -70, leg: 8, flag: 'assaultBlood' },
+    pre: { res: -25, storm: -70, leg: 8, flag: 'assaultBlood', sep: 15 },
     choices: [{ t: '天亮了', eff: {}, r: '委员会再也找不到第二支愿意开枪的部队了。' }],
     note: '在真实的历史上，强攻没有发生。在这个版本里，有人执行了命令。' },
   th_fallen: { id: 'th_fallen', scene: { n: 'wh', crowd: 1, fires: 2, tanks: 3, search: 1, rain: 1, flag: 'ussr' }, place: ['白宫', '03:00'],
@@ -340,6 +350,12 @@ C.endTurn = function (s) {
   if (L('garden') > 40 && C.rand() < 0.35) { s.tanks += 1; out.push({ t: '又一辆坦克开到了白宫这边。', c: gk ? 'bad' : 'good' }); }
   if (L('leningrad') > 30) { s.leg += 1; s.res -= 1; }
   if (L('world') > 30) s.leg += 1;
+  if (s.f.repShown) {
+    if (L('republics') > 30) { s.leg += 1; s.res -= 1; }
+    else if (L('republics') < -30) s.leg -= 1;
+    // 莫斯科的对峙拖得越久，各共和国越不愿意等
+    s.sep += (s.turn >= 4 ? 1 : 0) + (s.turn >= 9 && s.res >= 45 ? 1.5 : 0) + (L('republics') < -30 ? 1 : 0);
+  }
   s.leg += Math.min(1, (s.voice - 30) / 10) - Math.max(0, s.leg - 55) / 8; // 没有声音，外省只能相信电视；声望需要不断维持
 
   // 委员会决心
@@ -365,10 +381,13 @@ C.endTurn = function (s) {
   if (s.res <= 0 && !s.win) { s.win = 'collapse'; s.winTurn = s.turn; }
   else if (s.leg <= 10) s.lose = 'lose_leg';
   else if (s.turn >= 5 && s.crowd < (s.turn >= 13 && !s.assaultDone ? 10000 : 6000)) s.lose = 'lose_crowd'; // 第二夜，强攻到来之前，守住街垒需要更多的人
-  if (!s.win && !s.lose) {
+  if (!C.over(s) && s.sep >= C.SPLIT) { s.split = true; s.winTurn = s.turn; }
+  if (!C.over(s) && gk && s.hard >= C.JUNTA) { s.gkEnd = 'junta'; s.winTurn = s.turn; }
+  if (!C.over(s)) {
     if (s.storm >= 100 && wasNight && s.turn < 14 && !s.assaultDone) s.pendingAssault = true;
     if (s.turn >= D.TURNS.length) {
-      if (s.res <= 60) { s.win = 'held'; s.winTurn = s.turn; } else s.pendingAssault = true;
+      if (gk && C.sovietReady(s)) { s.gkEnd = 'soviet'; s.winTurn = s.turn; }
+      else if (s.res <= 60) { s.win = 'held'; s.winTurn = s.turn; } else s.pendingAssault = true;
     }
   }
   out.forEach(o => C.log(s, o.t, o.c));
@@ -385,9 +404,19 @@ C.afterQueue = function (s) {
 };
 
 C.endingId = function (s) {
-  if (C.isGK(s)) return s.gkEnd || (s.lose ? ({ lose_storm: 'storm', lose_crowd: 'crowd', lose_leg: 'leg' })[s.lose] : 'lose');
-  return s.lose ? s.lose : 'win';
+  if (s.split) return 'split';
+  if (C.isGK(s)) {
+    const id = s.gkEnd || (s.lose ? ({ lose_storm: 'storm', lose_crowd: 'crowd', lose_leg: 'leg' })[s.lose] : 'lose');
+    if (id !== 'lose' && s.hard >= C.JUNTA_WIN) return 'junta'; // 赢了，可是赢的不是你们
+    return id;
+  }
+  if (s.lose) return s.f.reserve && (s.lose === 'lose_storm' || s.lose === 'lose_crowd') && s.leg >= 25 ? 'ural' : s.lose;
+  if (s.f.treaty && !s.f.blood && !s.f.assaultBlood && s.sep < 40) return 'union';
+  if (s.f.noblood && !s.f.assaultBlood) return 'noblood';
+  return 'win';
 };
+/* 每个阵营的隐藏结局（用于复盘里的“已发现”） */
+C.HIDDEN = { wh: ['union', 'noblood', 'ural', 'split'], gk: ['soviet', 'junta', 'split'] };
 C.ending = s => (C.isGK(s) ? GKS().endings[C.endingId(s)] : D.ENDINGS[C.endingId(s)]);
 
 C.tags = function (s) {
@@ -401,6 +430,8 @@ C.tags = function (s) {
     if (s.lastTh === 'th_refused') t.push(['没有人执行的命令', '阿尔法拒绝了你。']);
     if (won && s.peak < 40000) t.push(['空旷的广场', '白宫前的人群从未超过四万。']);
     if (s.tanks === 0) t.push(['坦克都在', '没有一辆坦克倒向白宫。']);
+    if (s.f.wire) t.push(['密电', '书记处让全国的党委动了起来。']);
+    if (s.f.soyuz) t.push(['“联盟”', '强硬派议员站在了你们一边。']);
     return t;
   }
   if (s.win) {
@@ -415,6 +446,10 @@ C.tags = function (s) {
   if (s.peak >= 100000) t.push(['十万人', '白宫前的人群超过了十万。']);
   if (s.seen.eve && !s.f.embassy) t.push(['我哪儿也不去', '叶利钦没有离开白宫。']);
   if (s.f.gromov && s.f.grachev && s.f.shapo) t.push(['将军们', '格罗莫夫、格拉乔夫、沙波什尼科夫都没有站到委员会一边。']);
+  if (s.f.reserve) t.push(['备用政府', '洛博夫一组在乌拉尔的掩体里待命。']);
+  if (s.f.kozyrev) t.push(['巴黎', '科济列夫在国外。']);
+  if (s.used['birzha.march']) t.push(['一百二十米', '经纪人扛着三色旗走到了白宫。']);
+  if (s.loc.republics > 30) t.push(['十五个共和国', '各共和国站到了白宫一边。']);
   return t;
 };
 

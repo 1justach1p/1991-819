@@ -10,7 +10,7 @@ OUT = os.path.join(OUT_DIR, NAME + '.zip')
 FILES = [
     'index.html',
     'css/style.css',
-    'js/data.js', 'js/data_gk.js', 'js/core.js',
+    'js/data.js', 'js/data_gk.js', 'js/core.js', 'js/hints.js',
     'js/art.js', 'js/art_wh.js', 'js/art_city.js', 'js/art_rooms.js', 'js/art_faces_map.js',
     'js/audio.js', 'js/game.js',
     'fonts/fusion-pixel-12px-proportional-sc.woff2', 'fonts/LICENSE-fusion-pixel.txt',
@@ -21,6 +21,7 @@ DOCS = {
     'tools/factcheck_19aug.md': 'docs/factcheck_aug18-19.md',
     'tools/factcheck_20aug.md': 'docs/factcheck_aug20.md',
     'tools/factcheck_21aug.md': 'docs/factcheck_aug21_endings.md',
+    'tools/factcheck_hidden.md': 'docs/factcheck_hidden_factions.md',
 }
 
 README = """1991 · 八一九
@@ -53,7 +54,10 @@ README = """1991 · 八一九
 - 8月21日凌晨三点是“雷霆”强攻的预定时间。
 - 每个事件结束后附有“史实”注释，收入“历史纪年”。
 
-操作：鼠标；数字键选择选项/行动；回车结束回合；Tab 切换地点；D 总统令/委员会决定；C 历史纪年；Esc 菜单。
+- 有几股隐藏势力不会一开始就出现在地图上，它们各自通向隐藏结局。
+- 第一次失败之后会解锁提示：地图上按 H 查看局势建议，结局页可以“复盘”。
+
+操作：鼠标；数字键选择选项/行动；回车结束回合；Tab 切换地点；D 总统令/委员会决定；C 历史纪年；H 提示；Esc 菜单。
 
 
 关于史实
@@ -64,7 +68,8 @@ Plokhy《The Last Empire》；Zubok《Collapse》；斯捷潘科夫、利索夫�
 叶利钦总统令与紧急委员会文件原文；1991年8月的通讯社电讯与报纸。
 游戏里的数值和分支是虚构的；反事实的结局在正文里标明了“在这个版本的历史里”。
 
-所有代码、像素画、文字与音乐均为原创；标题音乐改编自柴可夫斯基《天鹅湖》（公有领域）。
+所有代码、像素画、文字与音乐均为原创；标题曲是柴可夫斯基《天鹅湖》组曲第1首 Scène 的芯片音乐编配，
+音符依据尤尔根松1900年首版总谱（公有领域）。
 字体：Fusion Pixel（TakWolf）、Press Start 2P（CodeMan38）、Silkscreen（Jason Kottke），
 均以 SIL Open Font License 1.1 授权，许可证见 fonts 文件夹。
 
