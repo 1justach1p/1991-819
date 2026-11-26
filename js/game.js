@@ -277,8 +277,8 @@ function renderMap() { renderTop(); renderTimeline(); renderPts(); renderUnits()
 
 function renderTop() {
   const t = T();
-  $('m-date').textContent = '8月' + t.d + '日 ' + t.wd;
-  $('m-when').textContent = t.h + ' · ' + D.DAYNAME[t.d] + ' · ' + C.dif(S).n;
+  $('m-date').innerHTML = '8月' + t.d + '日 ' + t.wd + '<span class="dif">' + esc(C.dif(S).n) + '</span>';
+  $('m-when').textContent = t.h + ' · ' + D.DAYNAME[t.d];
   const P = S.prev || {};
   const rows = C.isGK(S) ? [
     ['res', '委员会决心', S.res, S.res < 30],
