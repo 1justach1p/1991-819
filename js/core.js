@@ -12,7 +12,7 @@ C.loc = id => D.LOCS.find(l => l.id === id);
 const GKS = () => D.GKS || null;
 C.isGK = s => !!s && s.side === 'gk';
 C.ev = id => D.EVENTS.find(e => e.id === id) || C.SPECIAL[id] ||
-  (GKS() && (GKS().events.find(e => e.id === id) || (GKS().special || {})[id])) || null;
+  (GKS() && (GKS().events.find(e => e.id === id) || (GKS().special || {})[id])) || C.epiEv(id) || null;
 C.isSpecial = id => !!(C.SPECIAL[id] || (GKS() && (GKS().special || {})[id]));
 /* 阵营相关的内容 */
 C.events = s => (C.isGK(s) ? GKS().events : D.EVENTS);
@@ -101,6 +101,12 @@ C.apply = function (s, e0) {
     else if (k === 'lose') s.lose = v;
     else if (k === 'assault') { if (v && !s.assaultDone) s.pendingAssault = true; }
     else if (k === 'end') { s.gkEnd = v; s.winTurn = s.turn; }
+    else if (k === 'ep' && s.ep) {
+      for (const m in v) {
+        const before = s.ep.v[m] || 0; s.ep.v[m] = clamp(Math.round(before + v[m]), 0, 100);
+        out.push({ ep: m, v: s.ep.v[m] - before });
+      }
+    }
   }
   C.norm(s);
   return out;
@@ -124,12 +130,15 @@ C.chips = function (s, e0) {
     else if (k === 'win') out.push({ t: '结束政变', c: C.isGK(s) ? 'b' : 'w' });
     else if (k === 'assault') out.push({ t: '下令强攻：下一回合开始时执行', c: 'w' });
     else if (k === 'end') out.push({ t: '结束游戏', c: 'w' });
+    else if (k === 'ep') { const M = C.epiMeters(s); for (const m in v) if (v[m] && M[m]) out.push({ t: M[m].n + ' ' + sgn(v[m]), c: gc(v[m], M[m].good) }); }
   }
   return out;
 };
 C.changeChips = function (ch, s) {
-  return ch.filter(x => x.v).map(x => x.loc
+  const M = C.epiMeters(s);
+  return ch.filter(x => x.v && (!x.ep || M[x.ep])).map(x => x.loc
     ? { t: C.loc(x.loc).n + ' ' + sgn(x.v), c: x.v * C.locGood(s) > 0 ? 'g' : 'b' }
+    : x.ep ? { t: M[x.ep].n + ' ' + sgn(x.v), c: x.v * M[x.ep].good > 0 ? 'g' : 'b' }
     : { t: D.STATS[x.k].n + ' ' + sgn(x.v, x.k), c: x.v * C.good(s, x.k) > 0 ? 'g' : 'b' });
 };
 
@@ -229,6 +238,7 @@ C.choose = function (s, id, i) {
     const ok = C.rand() < clamp(ch.chance(s), 0.05, 0.95);
     r = { ok, text: ok ? ch.rOk : ch.rFail, ch: C.apply(s, ok ? ch.ok : ch.fail) };
   } else r = { ok: true, text: ch.r, ch: C.apply(s, ch.eff) };
+  if (typeof r.text === 'function') r.text = r.text(s);
   C.log(s, e.title + '：' + ch.t, r.ok ? 'ev' : 'bad');
   return r;
 };
@@ -403,7 +413,7 @@ C.afterQueue = function (s) {
   }
 };
 
-C.endingId = function (s) {
+C.baseEndingId = function (s) {
   if (s.split) return 'split';
   if (C.isGK(s)) {
     const id = s.gkEnd || (s.lose ? ({ lose_storm: 'storm', lose_crowd: 'crowd', lose_leg: 'leg' })[s.lose] : 'lose');
@@ -417,7 +427,46 @@ C.endingId = function (s) {
 };
 /* 每个阵营的隐藏结局（用于复盘里的“已发现”） */
 C.HIDDEN = { wh: ['union', 'noblood', 'ural', 'split'], gk: ['soviet', 'junta', 'split'] };
-C.ending = s => (C.isGK(s) ? GKS().endings[C.endingId(s)] : D.ENDINGS[C.endingId(s)]);
+/* 尾声的结局 id：ep_<尾声>_<结局>，例如 ep_ural_hold */
+C.endingId = s => (s.ep && s.ep.end ? 'ep_' + s.ep.id + '_' + s.ep.end : C.baseEndingId(s));
+C.baseEnding = s => (C.isGK(s) ? GKS().endings[C.baseEndingId(s)] : D.ENDINGS[C.baseEndingId(s)]);
+C.ending = s => (s.ep && s.ep.end ? C.epiDef(s).endings[s.ep.end] : C.baseEnding(s));
+
+/* ---------- 尾声：隐藏势力夺权之后（内容在 data_epi.js） ----------
+   乌拉尔的备用政府、老广场上的强硬派、各加盟共和国——它们“赢”了以后，故事还可以接着走几步。
+   尾声是一串依次出现的事件（cond 不满足的跳过），有两项自己的数值（ep: { a, b }），
+   开局时由正式游戏的局势换算出来；最后由 pick(s) 选出尾声的结局。 */
+const EPI = () => D.EPI || {};
+C.epiDef = (s, id) => ((EPI()[s.side] || {})[id || (s.ep && s.ep.id)]) || null;
+C.epiMeters = s => { const E = s && s.ep && C.epiDef(s); return (E && E.meters) || {}; };
+C.epiEv = function (id) {
+  if (!/^ep_/.test(id)) return null;
+  for (const side in EPI()) for (const k in EPI()[side]) {
+    const e = EPI()[side][k].events.find(x => x.id === id);
+    if (e) return e;
+  }
+  return null;
+};
+/* 刚刚到达的结局后面有没有尾声 */
+C.epiAvail = s => !!s && !s.ep && C.over(s) && !!C.epiDef(s, C.baseEndingId(s));
+C.epiStart = function (s) {
+  const id = C.baseEndingId(s), E = C.epiDef(s, id);
+  const v0 = E.init(s), v = {};
+  for (const m in E.meters) v[m] = clamp(Math.round(v0[m] || 0), 0, 100);
+  s.ep = { id, i: 0, v, end: null, d0: D.TURNS[Math.min(s.turn, D.TURNS.length - 1)].d };
+  s.queue = []; s.curEv = null; s.curPre = null;
+  C.log(s, E.name, 'ev');
+};
+/* 下一个尾声事件的 id；没有了就返回 null */
+C.epiNext = function (s) {
+  const E = C.epiDef(s);
+  while (s.ep.i < E.events.length) {
+    const e = E.events[s.ep.i++];
+    if (!e.cond || e.cond(s)) return e.id;
+  }
+  return null;
+};
+C.epiFinish = s => { if (!s.ep.end) s.ep.end = C.epiDef(s).pick(s); };
 
 C.tags = function (s) {
   const t = [];

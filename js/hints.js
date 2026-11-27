@@ -86,6 +86,16 @@ const HINTS = {
 };
 C.review = function (s, id, found) {
   const gk = C.isGK(s), out = [];
+  // 尾声的结局：说明这一段怎么判定，再数一数这个尾声的结局找到了几个
+  if (s.ep && s.ep.end) {
+    const E = C.epiDef(s), pre = 'ep_' + s.ep.id + '_';
+    out.push(...E.review(s));
+    const all = Object.keys(E.endings), got = all.filter(x => found.includes(pre + x) || x === s.ep.end);
+    out.push(E.name + '：已发现 ' + got.length + ' / ' + all.length + ' 个结局。');
+    const next = all.find(x => !got.includes(x));
+    if (next && E.clues && E.clues[next]) out.push('线索：' + E.clues[next]);
+    return out;
+  }
   if (!gk) {
     if (id === 'lose_crowd' || (id === 'ural' && s.lose === 'lose_crowd'))
       out.push('人群散去了。19日晚上起，每回合结束时白宫前少于六千人就会失败；20日夜里、强攻之前要有一万人。夜里一回合会走掉三成多的人，下雨和宵禁走得更多。对策：莫斯科市政府“号召市民上街”（白天 +4500）；夜里用“分发食物和雨衣”、市府食堂留住人；舆论越高，来的人越多——白宫电台、回声电台、让坦克上的演讲上《时间》节目。');
@@ -108,6 +118,7 @@ C.review = function (s, id, found) {
   const all = C.HIDDEN[gk ? 'gk' : 'wh'];
   const got = all.filter(x => found.includes(x) || x === id);
   out.push('隐藏结局：已发现 ' + got.length + ' / ' + all.length + '。');
+  if (C.epiAvail(s)) out.push('这个结局后面还有尾声：结局页上的“尾声”可以接着玩下去。');
   const next = all.find(x => !got.includes(x));
   if (next) out.push('线索：' + HINTS[next]);
   return out;

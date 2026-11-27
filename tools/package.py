@@ -10,7 +10,7 @@ OUT = os.path.join(OUT_DIR, NAME + '.zip')
 FILES = [
     'index.html',
     'css/style.css',
-    'js/data.js', 'js/data_gk.js', 'js/core.js', 'js/hints.js',
+    'js/data.js', 'js/data_gk.js', 'js/data_epi.js', 'js/core.js', 'js/hints.js',
     'js/art.js', 'js/art_wh.js', 'js/art_city.js', 'js/art_rooms.js', 'js/art_faces_map.js',
     'js/audio.js', 'js/game.js',
     'intro/intro.mp4', 'intro/poster.jpg', 'intro/CREDITS.md',

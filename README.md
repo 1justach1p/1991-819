@@ -46,6 +46,7 @@ bash scripts/export_web.sh                            # 压成游戏用的 720p 
 - 8月21日凌晨三点是“雷霆”行动的预定时间。在卢比扬卡启用内线可以看到进攻与防御的估算。
 
 - 有四股隐藏势力不会一开始就出现在地图上：斯维尔德洛夫斯克的备用政府、商品交易所的商人（白宫一方），苏共中央的老广场（委员会一方），以及两边都要面对的各加盟共和国。它们各自通向隐藏结局。
+- 隐藏势力夺权的三个结局——乌拉尔（备用政府接手）、军政府（强硬派接管）、分道扬镳（各共和国各奔东西）——后面还有**尾声**：结局页点“尾声 ▸”接着玩。每段尾声有四五个事件、两项自己的数值（初值由正式游戏的局势换算而来），通向三到四个尾声结局。白宫一方有乌拉尔、分道扬镳两段，委员会一方有军政府、分道扬镳两段。
 - 第一次失败之后会解锁提示：地图上按 H 查看对眼下局势的建议，结局页可以“复盘”。
 
 操作：鼠标；数字键选择；回车结束回合；Tab 切换地点；D 总统令；C 纪年；H 提示；Esc 菜单。
@@ -54,7 +55,7 @@ bash scripts/export_web.sh                            # 压成游戏用的 720p 
 
 ## 史实来源
 
-事件注释中的史实经过逐条核查（核查报告见 `tools/factcheck_19aug.md`、`factcheck_20aug.md`、`factcheck_21aug.md`，隐藏势力与新结局见 `tools/factcheck_hidden.md`），主要依据：
+事件注释中的史实经过逐条核查（核查报告见 `tools/factcheck_19aug.md`、`factcheck_20aug.md`、`factcheck_21aug.md`，隐藏势力与新结局见 `tools/factcheck_hidden.md`，尾声见 `tools/factcheck_epilogue.md`），主要依据：
 
 - Р. Г. 皮霍亚《苏联：权力史，1945—1991》
 - J. B. Dunlop, *The Rise of Russia and the Fall of the Soviet Empire* (1993)
@@ -70,6 +71,7 @@ bash scripts/export_web.sh                            # 压成游戏用的 720p 
 
 - `js/data.js` 文字内容（白宫一方）：时间轴、地点与行动、总统令、事件、结局
 - `js/data_gk.js` 文字内容（委员会一方）
+- `js/data_epi.js` 尾声：隐藏势力夺权之后的事件与结局（两个阵营）
 - `js/core.js` 规则与数值（不依赖界面）
 - `js/art.js` 程序生成的像素画（场景、头像、地图）
 - `js/hints.js` 提示与复盘
@@ -77,6 +79,6 @@ bash scripts/export_web.sh                            # 压成游戏用的 720p 
 - `js/game.js` 界面
 - `fonts/` 像素字体及许可证
 - `intro/` 序章影片及素材来源；`intro-video/` 是它的 Remotion 工程
-- `tools/` 美术预览、音频测试、平衡模拟、打包脚本（`python tools/package.py` 生成 `dist/1991_819.zip`）
+- `tools/` 美术预览、音频测试、平衡模拟、打包脚本（`python tools/package.py` 生成 `dist/1991_819.zip`）；`node tools/flowtest.js`、`node tools/epitest.js` 是回归测试
 
 所有代码、像素画、文字与音乐均为原创；玩法类型与整体风格参考了同类回合制像素策略游戏。

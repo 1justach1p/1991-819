@@ -175,7 +175,8 @@ function continueGame() {
 /* ================= 开场 ================= */
 let introI = 0, typing = null;
 function startIntro() { show('s-intro'); introI = 0; $('intro-place').textContent = C.isGK(S) ? '克里姆林宫 · 1991' : '莫斯科 · 1991'; Snd.music('game'); introSlide(); }
-const INTRO = () => (C.isGK(S) ? D.GKS.intro : D.INTRO);
+const EPI = () => (S && S.ep ? C.epiDef(S) : null);
+const INTRO = () => (EPI() ? EPI().intro : C.isGK(S) ? D.GKS.intro : D.INTRO);
 function introSlide() {
   const sl = INTRO()[introI];
   A().mount($('intro-cv'), sl.scene);
@@ -196,10 +197,11 @@ function introNext() {
   if (introI >= INTRO().length) beginGame(); else { Snd.page(); introSlide(); }
 }
 $('s-intro').onclick = () => introNext();
-function beginGame() { clearInterval(typing); typing = null; C.startTurn(S); runQueue(); }
+function beginGame() { clearInterval(typing); typing = null; if (!S.ep) C.startTurn(S); runQueue(); }
 
 /* ================= 事件 ================= */
 function runQueue() {
+  if (S.ep && !S.ep.end) return runEpi();
   if (C.over(S)) return showEnding();
   const id = C.nextEvent(S);
   if (id) { S.curEv = id; showEvent(id, true); save(); return; }
@@ -208,8 +210,21 @@ function runQueue() {
   save(); showMap();
 }
 
+/* ---------- 尾声 ---------- */
+function startEpi() {
+  if (!C.epiAvail(S)) return;
+  C.epiStart(S); save();
+  show('s-intro'); introI = 0; $('intro-place').textContent = EPI().place; Snd.music('game'); introSlide();
+}
+function runEpi() {
+  const id = C.epiNext(S);
+  if (id) { S.curEv = id; showEvent(id, true); save(); return; }
+  C.epiFinish(S); showEnding();
+}
+
 let evLocked = false;
 function miniStats() {
+  if (EPI()) { const M = EPI().meters; return Object.keys(M).map(k => M[k].n + '<b>' + S.ep.v[k] + '</b>').join(''); }
   if (C.isGK(S)) return '委员会决心<b>' + S.res + '</b>强攻准备<b>' + S.storm + '</b>白宫前群众<b>' + num(S.crowd) + '</b>';
   return '合法性<b>' + S.leg + '</b>群众<b>' + num(S.crowd) + '</b>委员会决心<b>' + S.res + '</b>';
 }
@@ -226,9 +241,9 @@ function showEvent(id, fresh) {
   A().mount($('ev-cv'), sc);
   $('ev-place1').textContent = e.place ? e.place[0] : '';
   $('ev-place2').textContent = e.place ? e.place[1] : '';
-  $('ev-phase').textContent = D.DAYNAME[t.d] || '';
+  $('ev-phase').textContent = EPI() ? EPI().name : (D.DAYNAME[t.d] || '');
   $('ev-mini').innerHTML = miniStats();
-  $('ev-date').textContent = dateLong();
+  $('ev-date').textContent = e.date ? (typeof e.date === 'function' ? e.date(S) : e.date) : dateLong();
   $('ev-title').textContent = e.title;
   $('ev-sub').textContent = e.sub || '';
   const tx = typeof e.text === 'function' ? e.text(S) : e.text;
@@ -620,6 +635,10 @@ function chronoList() {
       list.push({ id: e.id, title: e.title, note: e.note, when: (t ? '8月' + t.d + '日 ' + t.h + ' · ' : '') + '委员会视角' });
     });
   }
+  for (const side in (D.EPI || {})) for (const k in D.EPI[side]) {
+    const E = D.EPI[side][k];
+    E.events.filter(e => e.note).forEach(e => list.push({ id: e.id, title: e.title, note: e.note, when: E.name + (side === 'gk' ? ' · 委员会视角' : '') }));
+  }
   return list;
 }
 function openChrono() {
@@ -689,17 +708,22 @@ $('m-log').onclick = () => openLog();
 
 /* ================= 结局 ================= */
 function showEnding() {
-  const id = C.endingId(S), E = C.ending(S), gk = C.isGK(S);
+  const id = C.endingId(S), E = C.ending(S), gk = C.isGK(S), ep = !!(S.ep && S.ep.end);
   unlockChrono('end_' + (gk ? 'gk_' : '') + id);
   clearSave();
   closeModal();
   show('s-end');
   A().mount($('end-cv'), E.scene);
-  Snd.music(E.good && !gk ? 'win' : 'lose');
+  Snd.music(ep ? (E.good ? 'win' : 'lose') : E.good && !gk ? 'win' : 'lose');
   const k = $('end-kind');
   const kind = E.kind || (gk ? (E.good ? '结局 · 政变得手' : '结局 · 政变失败') : (E.good ? '结局 · 政变失败' : '结局 · 白宫失守'));
   k.textContent = E.hidden ? kind.replace(/^结局/, '隐藏结局') : kind;
-  k.className = 'end-kind' + (E.good ? '' : ' lose') + (E.hidden ? ' hidden-end' : '');
+  k.className = 'end-kind' + (E.good ? '' : ' lose') + (E.hidden ? ' hidden-end' : '') + (ep ? ' epi-end' : '');
+  // 隐藏势力夺权之后：可以继续“尾声”
+  const more = C.epiAvail(S);
+  $('end-epi').classList.toggle('hidden', !more);
+  $('e-epi').classList.toggle('hidden', !more);
+  if (more) $('end-epi').textContent = C.epiDef(S, C.baseEndingId(S)).teaser;
   if (!E.good) { try { localStorage.setItem('819_hints', '1'); } catch (e) {} }
   $('e-review').classList.toggle('hidden', !hintsOn());
   $('end-title').textContent = E.title;
@@ -707,7 +731,12 @@ function showEnding() {
   $('end-text').innerHTML = E.text(S).map(p => '<p>' + esc(p) + '</p>').join('');
   const t = T();
   const dead = (S.f.blood ? 3 : 0);
-  const st = [
+  const M = ep ? C.epiDef(S).meters : null;
+  const st = ep ? [
+    ['难度', C.dif(S).n], ['前情', C.baseEnding(S).title],
+    ...Object.keys(M).map(m => [M[m].n, S.ep.v[m]]),
+    ['群众峰值', num(S.peak)],
+  ] : [
     ['难度', C.dif(S).n],
     ['结束于', S.turn >= D.TURNS.length ? '21日 深夜' : t.d + '日 ' + t.h],
     ['合法性', S.leg], ['群众峰值', num(S.peak)], ['倒戈坦克', S.tanks], ['委员会决心', S.res],
@@ -715,11 +744,12 @@ function showEnding() {
   ];
   $('end-stats').innerHTML = st.map(([a, b]) => '<div>' + a + '<b>' + b + '</b></div>').join('');
   $('end-tags').innerHTML = C.tags(S).map(([a, b]) => '<div title="' + esc(b) + '">' + esc(a) + '</div>').join('');
-  try {
+  if (!ep) try { // 尾声不重复计一局
     const rec = JSON.parse(localStorage.getItem('819_stats') || '{"games":0,"wins":0}');
     rec.games++; if (E.good) rec.wins++; localStorage.setItem('819_stats', JSON.stringify(rec));
   } catch (e) {}
 }
+$('e-epi').onclick = () => { Snd.select(); startEpi(); };
 $('e-again').onclick = () => { Snd.select(); newGame(S && S.side, S && S.diff); };
 $('e-chrono').onclick = () => { Snd.click(); openChrono(); };
 $('e-title').onclick = () => { Snd.click(); showTitle(); };
@@ -768,7 +798,7 @@ document.addEventListener('keydown', e => {
       Snd.click(); renderPts(); renderSide();
     }
   } else if (screen === 's-end') {
-    if (k === 'Enter') $('e-again').click();
+    if (k === 'Enter') $(!$('e-epi').classList.contains('hidden') ? 'e-epi' : 'e-again').click();
   }
 });
 
@@ -776,5 +806,5 @@ document.addEventListener('keydown', e => {
 try { setCrt(localStorage.getItem('819_crt') !== '0'); } catch (e) { setCrt(true); }
 setSoundLabel();
 if (filmSeen()) showTitle(); else showFilm();
-window.__G = { get S() { return S; }, set S(v) { S = v; }, renderMap, showMap, showEvent, runQueue, showEnding };
+window.__G = { get S() { return S; }, set S(v) { S = v; }, renderMap, showMap, showEvent, runQueue, showEnding, startEpi };
 })();
