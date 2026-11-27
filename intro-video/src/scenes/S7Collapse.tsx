@@ -114,7 +114,7 @@ export const S7Collapse: React.FC = () => {
               )}
             </USSRMap>
           </div>
-          <div style={{ position: 'absolute', left: 14, bottom: 10, fontFamily: MONO, fontSize: 18, color: C.amber, letterSpacing: 1 }}>22.08.1991  ВНУКОВО</div>
+          <div style={{ position: 'absolute', left: 14, bottom: 10, fontFamily: MONO, fontSize: 18, color: C.amber, letterSpacing: 1 }}>1991.08.22  ВНУКОВО</div>
         </div>
       </Sequence>
       {Array.from({ length: 3 }, (_, i) => (

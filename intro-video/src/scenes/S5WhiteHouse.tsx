@@ -108,7 +108,7 @@ const Press: React.FC<{ at: number; name: number; dur: number }> = ({ at, name, 
       <div style={{ position: 'absolute', left: 1320, top: 680, width: 560 }}>
         <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 26, color: C.redHot, letterSpacing: 4 }}>ПРЕСС-КОНФЕРЕНЦИЯ ГКЧП</div>
         <div style={{ fontFamily: SERIF, fontSize: 56, color: C.white, letterSpacing: 6, marginTop: 8, textShadow: '0 3px 10px #000' }}>紧急委员会记者会</div>
-        <div style={{ fontFamily: MONO, fontSize: 30, color: C.amber, marginTop: 8, letterSpacing: 3 }}>19.08.1991  17:00</div>
+        <div style={{ fontFamily: MONO, fontSize: 30, color: C.amber, marginTop: 8, letterSpacing: 3 }}>1991.08.19  17:00</div>
         <div style={{ fontFamily: FANG, fontSize: 26, color: C.white, marginTop: 6, textShadow: '0 2px 6px #000' }}>苏联外交部新闻中心</div>
       </div>
       {/* 念到“亚纳耶夫”时切到同一场记者会的近景：左普戈，右亚纳耶夫（项目作者提供） */}

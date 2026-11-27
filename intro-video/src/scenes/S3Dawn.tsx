@@ -35,7 +35,7 @@ export const S3Dawn: React.FC = () => {
         <Caption text="8月19日清晨，莫斯科河与白宫" sub="Photo: Ole Husby, CC BY-SA 2.0" delay={10} />
         {/* 塔斯社电讯 */}
         <Paper x={100} y={225} w={850} inAt={l5} rotate={-1} from="left" dark>
-          <Typewriter text="ТАСС  19.08.1991  06:00" start={l5 + 8} cps={26} style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, color: C.redHot, letterSpacing: 2 }} />
+          <Typewriter text="ТАСС  1991.08.19  06:00" start={l5 + 8} cps={26} style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, color: C.redHot, letterSpacing: 2 }} />
           <div style={{ height: 2, background: 'rgba(255,255,255,0.2)', margin: '18px 0 22px' }} />
           <Typewriter text="【苏联副总统令】" start={l5 + 30} cps={16} style={{ fontFamily: FANG, fontSize: 30, lineHeight: 1.55, color: C.amber }} />
           <div style={{ position: 'relative' }}>

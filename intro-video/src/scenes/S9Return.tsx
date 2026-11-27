@@ -42,7 +42,7 @@ export const S9Return: React.FC = () => {
       <Sequence from={l18} durationInFrames={logo - l18}>
         <AbsoluteFill style={{ alignItems: 'center', justifyContent: 'center' }}>
           <Typewriter
-            text="МОСКВА, 19 АВГУСТА 1991, 06:00"
+            text="МОСКВА  1991.08.19  06:00"
             start={4}
             cps={20}
             style={{ fontFamily: MONO, fontWeight: 700, fontSize: 54, color: C.white, letterSpacing: 6, textShadow: '0 4px 20px rgba(0,0,0,0.9)', marginTop: -120 }}

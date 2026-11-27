@@ -9,10 +9,11 @@ import { chunkAt, hlAt, lineAt, sceneDur } from '../lib/timeline';
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
 /** 指针钟：红色扇区标出凌晨三点。
- *  从 8月20日 20:00（委员会开会批准计划）走到 21日 00:30（下一段的隧道事件），两头慢、中间快 */
-const Clock: React.FC<{ x: number; y: number; r: number; dur: number }> = ({ x, y, r, dur }) => {
+ *  从 8月20日 20:00（委员会开会批准计划）起走，旁白说到“凌晨三点”时正好停在 03:00，扇区随之变亮 */
+const Clock: React.FC<{ x: number; y: number; r: number; land: number }> = ({ x, y, r, land }) => {
   const f = useCurrentFrame();
-  const t = interpolate(f, [15, dur - 8], [20, 24.5], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const t = interpolate(f, [24, land], [20, 27], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const hit = interpolate(f, [land - 4, land + 8], [0, 1], clamp);
   const hh = t % 12; // 带小数的小时，时针角度直接由它决定
   const mm = (t % 1) * 60;
   const ha = (hh / 12) * 360;
@@ -22,7 +23,7 @@ const Clock: React.FC<{ x: number; y: number; r: number; dur: number }> = ({ x, 
       <g transform={`translate(${r + 20} ${r + 20})`}>
         <circle r={r + 8} fill="#141312" stroke="#3a3530" strokeWidth={6} />
         {/* 03:00 的目标扇区 */}
-        <path d={`M 0 0 L ${r * Math.sin((80 * Math.PI) / 180)} ${-r * Math.cos((80 * Math.PI) / 180)} A ${r} ${r} 0 0 1 ${r * Math.sin((100 * Math.PI) / 180)} ${-r * Math.cos((100 * Math.PI) / 180)} Z`} fill="rgba(229,53,43,0.45)" />
+        <path d={`M 0 0 L ${r * Math.sin((80 * Math.PI) / 180)} ${-r * Math.cos((80 * Math.PI) / 180)} A ${r} ${r} 0 0 1 ${r * Math.sin((100 * Math.PI) / 180)} ${-r * Math.cos((100 * Math.PI) / 180)} Z`} fill={`rgba(229,53,43,${0.45 + 0.4 * hit})`} />
         {Array.from({ length: 60 }, (_, i) => {
           const a = (i / 60) * Math.PI * 2;
           const l = i % 5 === 0 ? 22 : 9;
@@ -68,7 +69,7 @@ export const S6Barricades: React.FC = () => {
       {/* “雷霆” */}
       <Sequence from={thunder} durationInFrames={tunnel - thunder}>
         <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 30% 50%, #1a1716, #070606 75%)' }}>
-          <Clock x={470} y={560} r={260} dur={tunnel - thunder} />
+          <Clock x={470} y={560} r={260} land={hlAt('l12', '凌晨三点') - thunder + 15} />
           <Paper x={900} y={210} w={900} inAt={4} rotate={-1.2}>
             <DocTitle ru="ОПЕРАЦИЯ «ГРОМ»" cn="“雷霆”行动" />
             <DocLine>目标：俄罗斯联邦最高苏维埃大楼（白宫）</DocLine>
@@ -82,7 +83,7 @@ export const S6Barricades: React.FC = () => {
             </DocLine>
             <div style={{ fontFamily: FANG, fontSize: 20, marginTop: 18, opacity: 0.6 }}>示意：据紧急委员会案起诉书与检察官著作整理</div>
           </Paper>
-          <Stamp text="批准" sub="ГКЧП 20.08" at={hlAt('l12', '“雷霆”') - thunder} x={1545} y={232} size={66} rotate={8} />
+          <Stamp text="批准" sub="1991.08.20" at={hlAt('l12', '“雷霆”') - thunder} x={1545} y={232} size={66} rotate={8} />
         </AbsoluteFill>
       </Sequence>
       {/* 隧道 */}
