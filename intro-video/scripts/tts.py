@@ -47,6 +47,10 @@ POST = ('aresample=48000:resampler=soxr,highpass=f=70,equalizer=f=250:t=q:w=1.2:
         'acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=1.5,alimiter=limit=0.89:level=false')
 TARGET_LUFS = -20.0
 
+# edge-tts 的逐词时间戳（WordBoundary）比录音里实际开口早：逐句用停顿检测实测 0.08–0.20 秒、中位 0.12 秒，整句恒定不漂移；
+# 后期处理里的限幅器再带来约 0.01 秒延迟。排时间轴时统一往后推，字幕、高亮和画面切换才对得上声音。
+WORD_LAG = 0.13
+
 
 def probe_duration(path):
     out = subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path])
@@ -158,6 +162,7 @@ def main():
                 cache[lid] = {'key': key, 'words': words}
             post_process(raw, path)
             dur = probe_duration(path)
+            words = [dict(w, start=w['start'] + WORD_LAG, end=w['end'] + WORD_LAG) for w in words]
             map_words(ln['text'], words)
             chunks = []
             for ci, (cstart, ctext) in enumerate(split_chunks(ln['text'])):

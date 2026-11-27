@@ -1,25 +1,21 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
-import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Easing, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import { Caption, KenBurns } from '../components/Media';
 import { DocLine, DocTitle, Paper, RedLine, Stamp, Typewriter } from '../components/Paper';
-import { storyHourAt } from '../components/Timeline';
 import { archiveFilter, C, FANG, MONO, SERIF } from '../lib/style';
-import { chunkAt, hlAt, lineAt, sceneDur, sceneFrom } from '../lib/timeline';
+import { chunkAt, hlAt, lineAt, sceneDur } from '../lib/timeline';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
-/** 指针钟：显示故事时间，红色扇区标出凌晨三点 */
-const Clock: React.FC<{ x: number; y: number; r: number }> = ({ x, y, r }) => {
-  // 钟放在“雷霆”这一段的子序列里，帧号要加回这一段在场景里的起点
-  const sf = useCurrentFrame() + lineAt('l12');
-  const abs = sf + sceneFrom('barricades');
-  // 指针从 8月20日 20:00（委员会开会批准计划）走向午夜前
-  const h0 = storyHourAt(abs);
-  const local = h0 + interpolate(sf, [lineAt('l12'), lineAt('l13')], [0, 3.2], clamp);
-  const hh = ((local % 12) + 12) % 12;
-  const mm = (local % 1) * 60;
-  const ha = (hh / 12) * 360 + (mm / 60) * 30;
+/** 指针钟：红色扇区标出凌晨三点。
+ *  从 8月20日 20:00（委员会开会批准计划）走到 21日 00:30（下一段的隧道事件），两头慢、中间快 */
+const Clock: React.FC<{ x: number; y: number; r: number; dur: number }> = ({ x, y, r, dur }) => {
+  const f = useCurrentFrame();
+  const t = interpolate(f, [15, dur - 8], [20, 24.5], { ...clamp, easing: Easing.inOut(Easing.cubic) });
+  const hh = t % 12; // 带小数的小时，时针角度直接由它决定
+  const mm = (t % 1) * 60;
+  const ha = (hh / 12) * 360;
   const ma = (mm / 60) * 360;
   return (
     <svg width={r * 2 + 40} height={r * 2 + 40} style={{ position: 'absolute', left: x - r - 20, top: y - r - 20 }}>
@@ -72,7 +68,7 @@ export const S6Barricades: React.FC = () => {
       {/* “雷霆” */}
       <Sequence from={thunder} durationInFrames={tunnel - thunder}>
         <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 30% 50%, #1a1716, #070606 75%)' }}>
-          <Clock x={470} y={560} r={260} />
+          <Clock x={470} y={560} r={260} dur={tunnel - thunder} />
           <Paper x={900} y={210} w={900} inAt={4} rotate={-1.2}>
             <DocTitle ru="ОПЕРАЦИЯ «ГРОМ»" cn="“雷霆”行动" />
             <DocLine>目标：俄罗斯联邦最高苏维埃大楼（白宫）</DocLine>
