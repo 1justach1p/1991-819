@@ -13,6 +13,7 @@ FILES = [
     'js/data.js', 'js/data_gk.js', 'js/core.js', 'js/hints.js',
     'js/art.js', 'js/art_wh.js', 'js/art_city.js', 'js/art_rooms.js', 'js/art_faces_map.js',
     'js/audio.js', 'js/game.js',
+    'intro/intro.mp4', 'intro/poster.jpg', 'intro/CREDITS.md',
     'fonts/fusion-pixel-12px-proportional-sc.woff2', 'fonts/LICENSE-fusion-pixel.txt',
     'fonts/PressStart2P-Regular.ttf', 'fonts/OFL-PressStart2P.txt',
     'fonts/Silkscreen-Regular.ttf', 'fonts/OFL-Silkscreen.txt',
@@ -37,6 +38,7 @@ README = """1991 · 八一九
 
 - 不需要安装任何东西。
 - 完全离线可玩，字体已经打包在 fonts 文件夹里。
+- 第一次打开会先给出约2分半钟的序章影片，可以跳过；标题菜单里的“序章影片”可以重看。
 - 背景音乐和交互音效默认开启，在页面上点一下或按任意键后开始播放；标题画面右上角和游戏内菜单里可以分别关掉。
 - iPhone、iPad：背景音乐开着时，静音模式下也有声音（会暂停其他 App 的音乐）；关掉背景音乐后，音效跟随静音开关。
 - 存档保存在浏览器里（同一个浏览器、同一个位置打开 index.html 才能“继续”）。

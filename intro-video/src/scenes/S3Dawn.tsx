@@ -1,0 +1,95 @@
+import React from 'react';
+import { Audio } from '@remotion/media';
+import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
+import { Caption, KenBurns } from '../components/Media';
+import { DocTitle, Paper, RedLine, Typewriter } from '../components/Paper';
+import { CRT, SwanLakeScreen } from '../components/CRT';
+import { C, FANG, MONO } from '../lib/style';
+import { chunkAt, hlAt, lineAt } from '../lib/timeline';
+
+const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
+
+const MEMBERS: [string, string][] = [
+  ['亚纳耶夫', '苏联副总统'],
+  ['帕夫洛夫', '苏联总理'],
+  ['克留奇科夫', '克格勃主席'],
+  ['亚佐夫', '国防部长'],
+  ['普戈', '内务部长'],
+  ['巴克拉诺夫', '国防会议第一副主席'],
+  ['斯塔罗杜布采夫', '农民联盟主席'],
+  ['季贾科夫', '国营企业协会会长'],
+];
+
+export const S3Dawn: React.FC = () => {
+  const f = useCurrentFrame();
+  const l5 = lineAt('l05');
+  const tv = lineAt('l06');
+  const c2 = chunkAt('l05', 1);
+  const gk = hlAt('l05', '国家紧急状态委员会');
+  const tvIn = interpolate(f, [tv - 6, tv + 10], [0, 1], clamp);
+  return (
+    <AbsoluteFill style={{ background: '#000' }}>
+      <Sequence durationInFrames={tv + 4}>
+        <KenBurns src="photos/river_monday.jpg" dur={tv} kb={{ scale: [1.05, 1.2], x: [0, -2] }} filter="grayscale(0.75) brightness(0.62) contrast(1.15) hue-rotate(-10deg)" />
+        <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(10,20,35,0.35), rgba(0,0,0,0.5))' }} />
+        <Caption text="8月19日清晨，莫斯科河与白宫" sub="Photo: Ole Husby, CC BY-SA 2.0" delay={10} />
+        {/* 塔斯社电讯 */}
+        <Paper x={100} y={225} w={850} inAt={l5} rotate={-1} from="left" dark>
+          <Typewriter text="ТАСС  19.08.1991  06:00" start={l5 + 8} cps={26} style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, color: C.redHot, letterSpacing: 2 }} />
+          <div style={{ height: 2, background: 'rgba(255,255,255,0.2)', margin: '18px 0 22px' }} />
+          <Typewriter text="【苏联副总统令】" start={l5 + 30} cps={16} style={{ fontFamily: FANG, fontSize: 30, lineHeight: 1.55, color: C.amber }} />
+          <div style={{ position: 'relative' }}>
+            <Typewriter text="戈尔巴乔夫因健康原因不能履行总统职务，" start={c2} cps={14} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
+            <RedLine w={610} start={c2 + 60} style={{ left: 0, top: 42 }} seed={5} color={C.redHot} />
+          </div>
+          <Typewriter text="由副总统亚纳耶夫代行总统职权。" start={c2 + 50} cps={14} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
+          <Typewriter text="【苏联领导人声明】" start={gk - 10} cps={16} style={{ fontFamily: FANG, fontSize: 30, lineHeight: 1.55, color: C.amber, marginTop: 10 }} />
+          <Typewriter text="在苏联部分地区实行为期6个月的紧急状态；" start={gk} cps={16} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
+          <Typewriter text="成立国家紧急状态委员会，管理国家。" start={gk + 40} cps={16} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
+        </Paper>
+        {/* 紧急状态委员会八人 */}
+        <Paper x={1020} y={210} w={790} inAt={gk} rotate={1.2}>
+          <DocTitle ru="ГКЧП СССР" cn="国家紧急状态委员会" size={46} />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr', rowGap: 4 }}>
+            {MEMBERS.map(([n, r], i) => {
+              const o = interpolate(f, [gk + 14 + i * 5, gk + 20 + i * 5], [0, 1], clamp);
+              return (
+                <div key={n} style={{ opacity: o, display: 'flex', alignItems: 'baseline', gap: 18, fontFamily: FANG, fontSize: 31, lineHeight: 1.45 }}>
+                  <span style={{ fontFamily: MONO, fontSize: 20, color: C.red, width: 26 }}>{i + 1}</span>
+                  <b style={{ width: 230 }}>{n}</b>
+                  <span style={{ color: '#3b3328' }}>{r}</span>
+                </div>
+              );
+            })}
+          </div>
+        </Paper>
+      </Sequence>
+      {/* 电视里的《天鹅湖》 */}
+      <Sequence from={tv - 6}>
+        <AbsoluteFill style={{ opacity: tvIn, background: 'radial-gradient(ellipse at 50% 55%, #1a1612 0%, #070605 70%)' }}>
+          <CRT x={410} y={150} w={1100} h={800}>
+            <SwanLakeScreen />
+          </CRT>
+          <div style={{ position: 'absolute', left: 0, right: 0, top: 150, height: 800, background: 'radial-gradient(ellipse at 50% 50%, rgba(120,150,200,0.12), transparent 60%)', mixBlendMode: 'screen' }} />
+          <Caption text="8月19日，苏联中央电视台（示意）" sub="ЦЕНТРАЛЬНОЕ ТЕЛЕВИДЕНИЕ СССР" delay={10} />
+        </AbsoluteFill>
+      </Sequence>
+      {/* 电台声明原声（公有领域），压在旁白下面 */}
+      <Sequence from={l5 - 6} durationInFrames={tv - l5}>
+        <Audio
+          src={staticFile('audio/gkchp_radio.mp3')}
+          volume={(fr) => interpolate(fr, [0, 15, tv - l5 - 30, tv - l5], [0, 0.16, 0.16, 0], clamp)}
+        />
+      </Sequence>
+      <Sequence from={l5 + 6} durationInFrames={40}>
+        <Audio src={staticFile('sfx/beeps.wav')} volume={0.2} />
+      </Sequence>
+      <Sequence from={l5 + 8} durationInFrames={90}>
+        <Audio src={staticFile('sfx/typing.wav')} volume={0.3} />
+      </Sequence>
+      <Sequence from={c2} durationInFrames={90}>
+        <Audio src={staticFile('sfx/typing.wav')} volume={0.25} />
+      </Sequence>
+    </AbsoluteFill>
+  );
+};

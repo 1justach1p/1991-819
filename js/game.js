@@ -47,6 +47,7 @@ const MENU = [
   { t: '新的游戏', f: () => chooseSide() },
   { t: '继续', f: () => continueGame(), off: () => !load() },
   { t: '历史纪年', f: () => openChrono() },
+  { t: '序章影片', f: () => showFilm() },
   { t: '关于这个游戏', f: () => openAbout() },
 ];
 let msel = 0;
@@ -96,6 +97,48 @@ if (!(document.documentElement.requestFullscreen || document.documentElement.web
 if (TOUCH) document.querySelector('.title-foot .hint').textContent = '点击选择 · 竖屏会自动转成横屏显示';
 function setCrt(on) { document.body.classList.toggle('nocrt', !on); $('t-crt').textContent = '扫描线：' + (on ? '开' : '关'); try { localStorage.setItem('819_crt', on ? '1' : '0'); } catch (e) {} }
 $('t-crt').onclick = () => { setCrt(document.body.classList.contains('nocrt')); Snd.click(); };
+
+/* ================= 序章影片（可跳过） ================= */
+// 第一次打开时先给出“播放 / 跳过”的入口（浏览器要求有一次点击或按键才能带声音播放）；
+// 看过或跳过一次之后直接进入标题，标题菜单里的“序章影片”可以重看。
+const FILM_SRC = 'intro/intro.mp4?v=1'; // 重新导出影片后把版本号加一，避免玩家读到缓存里的旧视频
+const filmSeen = () => { try { return localStorage.getItem('819_film') === '1'; } catch (e) { return false; } };
+const filmGate = () => !$('film-gate').classList.contains('hidden');
+let filmSel = 0;
+function markFilmSel() { ['film-play', 'film-skip0'].forEach((id, i) => $(id).classList.toggle('sel', i === filmSel)); }
+function showFilm() {
+  const v = $('film');
+  show('s-film');
+  $('film-gate').classList.remove('hidden');
+  $('film-skip').classList.add('hidden');
+  $('film-hint').textContent = TOUCH ? '点击“播放序章”开始' : '←→ 选择，回车确认，Esc 跳过';
+  filmSel = 0; markFilmSel();
+  // 文件约 30MB：入口画面只取元数据，点播放后边下边播（mp4 已 faststart）
+  if (!v.getAttribute('src')) { v.preload = 'metadata'; v.src = FILM_SRC; }
+}
+function playFilm() {
+  const v = $('film');
+  Snd.stopMusic();
+  $('film-gate').classList.add('hidden');
+  $('film-skip').classList.remove('hidden');
+  try { v.currentTime = 0; } catch (e) {}
+  const p = v.play();
+  if (p && p.catch) p.catch(() => endFilm(false));
+}
+function endFilm(seen) {
+  if (screen !== 's-film') return;
+  try { $('film').pause(); } catch (e) {}
+  if (seen !== false) try { localStorage.setItem('819_film', '1'); } catch (e) {}
+  showTitle();
+}
+$('film').addEventListener('ended', () => endFilm());
+$('film').addEventListener('error', () => endFilm(false)); // 视频缺失或无法解码：直接进入标题，下次仍会提供序章
+$('film').onclick = () => { const v = $('film'); if (!filmGate()) { if (v.paused) v.play(); else v.pause(); } };
+$('film-play').onclick = () => { Snd.select(); playFilm(); };
+$('film-play').onmouseenter = () => { filmSel = 0; markFilmSel(); };
+$('film-skip0').onclick = () => { Snd.click(); endFilm(); };
+$('film-skip0').onmouseenter = () => { filmSel = 1; markFilmSel(); };
+$('film-skip').onclick = e => { e.stopPropagation(); endFilm(); };
 
 const hqOf = side => (side === 'gk' ? ((D.GKS && D.GKS.hq) || 'kremlin') : 'wh');
 const gkReady = () => !!(D.GKS && D.GKS.events && D.GKS.endings);
@@ -692,6 +735,15 @@ document.addEventListener('keydown', e => {
     if (k === 'Escape' || k === 'Enter' || k === ' ') { const b = $('mbox').querySelector('[data-def]'); b ? b.click() : closeModal(); }
     return;
   }
+  if (screen === 's-film') {
+    if (filmGate()) {
+      if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') { filmSel = 1 - filmSel; markFilmSel(); Snd.hover(); }
+      else if (k === 'Enter' || k === ' ') { if (filmSel === 0) $('film-play').click(); else $('film-skip0').click(); }
+      else if (k === 'Escape') endFilm();
+    } else if (k === 'Escape' || k === 'Enter') endFilm();
+    else if (k === ' ') { e.preventDefault(); const v = $('film'); if (v.paused) v.play(); else v.pause(); }
+    return;
+  }
   if (screen === 's-title') {
     if (k === 'ArrowUp') menuMove(-1);
     else if (k === 'ArrowDown') menuMove(1);
@@ -723,6 +775,6 @@ document.addEventListener('keydown', e => {
 /* ================= 启动 ================= */
 try { setCrt(localStorage.getItem('819_crt') !== '0'); } catch (e) { setCrt(true); }
 setSoundLabel();
-showTitle();
+if (filmSeen()) showTitle(); else showFilm();
 window.__G = { get S() { return S; }, set S(v) { S = v; }, renderMap, showMap, showEvent, runQueue, showEnding };
 })();

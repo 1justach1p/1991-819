@@ -4,3 +4,4 @@ tools/orig/
 tools/_*
 node_modules/
 *.log
+_dl/

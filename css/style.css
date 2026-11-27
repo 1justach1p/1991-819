@@ -40,6 +40,20 @@ body.nocrt .scan { background: none; box-shadow: inset 0 0 120px rgba(0,0,0,.35)
 .title-foot { position: absolute; right: 26px; bottom: 22px; text-align: right; font-size: 15px; color: var(--dim); line-height: 24px; }
 .title-foot .hint { color: var(--mute); }
 
+/* ---------- 序章影片 ---------- */
+#s-film { background: #000; }
+#s-film video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.film-gate { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; background: radial-gradient(ellipse at center, rgba(4,4,6,.8) 0, rgba(4,4,6,.92) 70%); }
+.fg-k { font-family: var(--lat); font-size: 16px; color: var(--accent); letter-spacing: 3px; }
+.fg-t { margin-top: 16px; font-size: 44px; letter-spacing: 8px; text-shadow: 3px 3px 0 #000; }
+.fg-btns { margin-top: 30px; display: flex; gap: 18px; }
+.fg-btns .btn { margin-top: 0; }
+.fg-btns .btn.sel, .fg-btns .btn:hover { border-color: var(--accent); color: #fff; }
+.fg-hint { margin-top: 18px; font-size: 15px; color: var(--mute); }
+.film-skip { position: absolute; right: 16px; bottom: 8px; z-index: 2; font-size: 16px; padding: 7px 12px; border: 2px solid var(--line-hi); background: rgba(10,10,14,.6); cursor: pointer; opacity: .75; }
+.film-skip small { margin-left: 8px; font-size: 12px; color: var(--dim); }
+.film-skip:hover { opacity: 1; border-color: var(--accent); }
+
 /* ---------- 开场 ---------- */
 .intro-shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(4,4,6,.92) 0, rgba(4,4,6,.55) 30%, rgba(4,4,6,0) 55%); }
 .intro-place { position: absolute; left: 56px; top: 40px; font-family: var(--lat); font-size: 16px; color: var(--accent); letter-spacing: 3px; }
