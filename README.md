@@ -18,14 +18,14 @@ python -m http.server 8820
 
 ## 序章影片
 
-第一次打开游戏时，会先给出约 2 分半钟的序章影片（冷战档案纪录片风格：1991年的背景、8月19日清晨的《天鹅湖》与福罗斯软禁、白宫对峙、8月21日政变瓦解与苏联解体）。可以直接跳过；播放中按 Esc / 回车或点右下角的“跳过”。之后再打开会直接进入标题，标题菜单的“序章影片”可以重看。
+第一次打开游戏时，会先给出约 2 分钟的序章影片（冷战档案纪录片风格：1991年的背景、8月19日清晨的《天鹅湖》与福罗斯软禁、白宫对峙、8月21日政变瓦解与苏联解体）。可以直接跳过；播放中按 Esc / 回车或点右下角的“跳过”。之后再打开会直接进入标题，标题菜单的“序章影片”可以重看。
 
 影片文件是 `intro/intro.mp4`，素材来源与授权见 `intro/CREDITS.md`。制作工程在 `intro-video/`（[Remotion](https://www.remotion.dev/)）：
 
 ```powershell
 cd intro-video
 npm i
-python scripts/tts.py              # 排时间轴 → src/data/timeline.json（旁白录音先用 scripts/tts_cosy.py 生成，见 intro-video/README.md）
+python scripts/tts.py              # edge-tts 生成旁白并做后期处理，排时间轴 → src/data/timeline.json
 node scripts/build-map.mjs         # 预投影苏联版图 → src/data/map.json
 npx remotion studio                # 预览
 npx remotion render Intro819 out/intro819_1080p.mp4   # 默认用显卡渲染、NVENC 编码

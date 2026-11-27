@@ -1,6 +1,6 @@
 # 序章影片素材来源
 
-序章影片 `intro/intro.mp4` 由 `intro-video/`（Remotion）制作。解说词为原创。旁白由本地运行的 Fun-CosyVoice3-0.5B（阿里通义实验室，Apache-2.0）合成，音色参考取自 Mozilla Common Voice 22 中文语料（CC0 1.0，一位匿名志愿者的两条朗读录音，记录见 intro-video/scripts/voice/ref.json）；
+序章影片 `intro/intro.mp4` 由 `intro-video/`（Remotion）制作。解说词为原创。旁白由微软 Edge 在线朗读的“云扬”音色（zh-CN-YunyangNeural，经 edge-tts 调用）合成；
 地图依据 Natural Earth（公有领域，经 world-atlas 处理）：克里米亚按1991年的行政区划归入乌克兰苏维埃社会主义共和国；周边国家合并成一整块，不画今天的国界；卡拉博加兹戈尔湾1980年筑坝后干涸、1992年才重新进水，按陆地画；湖泊取自 Natural Earth 1:50m（公有领域）的天然湖，咸海为约1990年的轮廓，由 NOAA ETOPO1 地形（公有领域）重建，面积按1990年的 36,800 km² 校准（俄文维基「Аральское море」数据表），属于示意。其余图形、音效均为程序生成。
 
 以下素材均来自 Wikimedia Commons：

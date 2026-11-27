@@ -1,25 +1,51 @@
-"""读取每句旁白的逐词时间戳，排出整片时间轴；引擎为 edge 时顺带用 edge-tts 生成旁白。
+"""用 edge-tts（微软“云扬”）逐句生成旁白，做广播式的后期处理，读取逐词时间戳，排出整片时间轴。
 
-python scripts/tts.py            # 只生成缺失的句子（cosyvoice3 引擎时只排时间轴，录音由 scripts/tts_cosy.py 生成）
-python scripts/tts.py --force    # edge 引擎：全部重新生成（cosyvoice3 引擎时不要加，会清掉缓存）
+python scripts/tts.py            # 只生成缺失或改过的句子；后期处理每次都重做（很快）
+python scripts/tts.py --force    # 全部重新生成
 
 输出：
-  public/tts/lNN.mp3        每句旁白
+  scripts/tts_raw/lNN.mp3   edge-tts 原始录音（24kHz，96kbps）
+  public/tts/lNN.mp3        后期处理后的旁白（48kHz）
   src/data/timeline.json    场景/句子/字幕分段/高亮词的时间（秒），供 Remotion 使用
 """
 import asyncio, json, os, re, subprocess, sys, hashlib
 
+import aiohttp
 import edge_tts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SRC = os.path.join(HERE, 'narration.json')
+RAW = os.path.join(HERE, 'tts_raw')
 OUT_AUDIO = os.path.join(ROOT, 'public', 'tts')
 OUT_JSON = os.path.join(ROOT, 'src', 'data', 'timeline.json')
-CACHE = os.path.join(OUT_AUDIO, 'cache.json')
+CACHE = os.path.join(RAW, 'cache.json')
 
 PUNCT = '，。：；、！？—'
 MAX_CHUNK = 20  # 每条字幕最多字数
+
+# edge-tts 固定请求 24kHz/48kbps 的 MP3。在线朗读服务还接受 24kHz/96kbps（实测 48kHz、PCM、Opus 等都会被拒），
+# 这里在发出配置时把格式换掉：采样率不变，但压缩失真少一半。
+DEFAULT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3'
+_send_str = aiohttp.ClientWebSocketResponse.send_str
+_format = {'v': DEFAULT_FORMAT}
+
+
+async def _send_str_fmt(self, data, *a, **k):
+    if _format['v'] != DEFAULT_FORMAT and DEFAULT_FORMAT in data:
+        data = data.replace(DEFAULT_FORMAT, _format['v'])
+    return await _send_str(self, data, *a, **k)
+
+
+aiohttp.ClientWebSocketResponse.send_str = _send_str_fmt
+
+# 广播式人声处理（不改变时长，逐词时间戳照常可用）：
+# 升到 48kHz → 去掉 70Hz 以下的低频 → 250Hz 减 2dB 去浑 → 3.2kHz 加 2.5dB 提清晰度 → 7kHz 以上加 2dB
+# → 激励器在 6.5kHz 以上补出原录音缺的 12kHz 以上泛音 → 轻压缩让音量稳定 → 限幅 -1dBFS；最后整句统一到 -20 LUFS
+POST = ('aresample=48000:resampler=soxr,highpass=f=70,equalizer=f=250:t=q:w=1.2:g=-2,equalizer=f=3200:t=q:w=1.0:g=2.5,'
+        'highshelf=f=7000:g=2,aexciter=amount=1:drive=6:freq=6500:ceil=16000:blend=0,'
+        'acompressor=threshold=-20dB:ratio=2.5:attack=8:release=120:makeup=1.5,alimiter=limit=0.89:level=false')
+TARGET_LUFS = -20.0
 
 
 def probe_duration(path):
@@ -27,7 +53,22 @@ def probe_duration(path):
     return float(out.decode().strip())
 
 
-async def synth(text, voice, rate, pitch, path):
+def loudness(path):
+    err = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-i', path, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    return float(re.findall(r'I:\s+(-?[\d.]+) LUFS', err)[-1])
+
+
+def post_process(raw, out):
+    tmp = out + '.wav'
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', raw, '-af', POST, '-c:a', 'pcm_s16le', tmp], check=True)
+    gain = TARGET_LUFS - loudness(tmp)
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', tmp, '-af', f'volume={gain:.2f}dB,alimiter=limit=0.89:level=false',
+                    '-c:a', 'libmp3lame', '-b:a', '256k', '-ar', '48000', out], check=True)
+    os.remove(tmp)
+
+
+async def synth(text, voice, rate, pitch, fmt, path):
+    _format['v'] = fmt
     com = edge_tts.Communicate(text, voice, rate=rate, pitch=pitch, boundary='WordBoundary')
     words, audio = [], bytearray()
     async for ch in com.stream():
@@ -92,10 +133,12 @@ def clean(s):
 def main():
     force = '--force' in sys.argv
     cfg = json.load(open(SRC, encoding='utf-8'))
+    os.makedirs(RAW, exist_ok=True)
     os.makedirs(OUT_AUDIO, exist_ok=True)
     os.makedirs(os.path.dirname(OUT_JSON), exist_ok=True)
     cache = json.load(open(CACHE, encoding='utf-8')) if os.path.exists(CACHE) and not force else {}
     voice, rate, pitch = cfg['voice'], cfg['rate'], cfg['pitch']
+    fmt = cfg.get('format', DEFAULT_FORMAT)
 
     t = cfg['leadIn']
     scenes, lines, n = [], [], 0
@@ -104,16 +147,16 @@ def main():
         for li, ln in enumerate(sc['lines']):
             n += 1
             lid = 'l%02d' % n
+            raw = os.path.join(RAW, lid + '.mp3')
             path = os.path.join(OUT_AUDIO, lid + '.mp3')
-            key = hashlib.sha1(json.dumps([ln['text'], voice, rate, pitch]).encode()).hexdigest()
-            if cache.get(lid, {}).get('key') == key and os.path.exists(path):
+            key = hashlib.sha1(json.dumps([ln['text'], voice, rate, pitch, fmt]).encode()).hexdigest()
+            if cache.get(lid, {}).get('key') == key and os.path.exists(raw):
                 words = cache[lid]['words']
-            elif cfg.get('engine', 'edge') != 'edge':
-                raise SystemExit(f'{lid} 还没有用 {cfg["engine"]} 生成（或解说词改过了）：先运行 scripts/tts_cosy.py，再运行本脚本')
             else:
                 print('TTS', lid, ln['text'])
-                words = asyncio.run(synth(ln['text'], voice, rate, pitch, path))
+                words = asyncio.run(synth(ln['text'], voice, rate, pitch, fmt, raw))
                 cache[lid] = {'key': key, 'words': words}
+            post_process(raw, path)
             dur = probe_duration(path)
             map_words(ln['text'], words)
             chunks = []
