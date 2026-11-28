@@ -1,5 +1,6 @@
 .claude/
 dist/
+site/
 tools/orig/
 tools/_*
 node_modules/

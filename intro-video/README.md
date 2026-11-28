@@ -11,7 +11,8 @@ npx remotion render Intro819 out/intro819_1080p.mp4
 bash scripts/export_web.sh     # 压成 720p、响度标准化，写入 ../intro/
 ```
 
-- 渲染默认用显卡（`remotion.config.ts`）：Chrome 走 ANGLE 渲染画面，成片和网页版都用 NVENC 编码。没有 NVIDIA 显卡时 Remotion 会自动退回 libx264；`export_web.sh` 需要手动换编码器（见脚本开头）。
+- 渲染默认用显卡（`remotion.config.ts`）：Chrome 走 ANGLE 渲染画面，1080p 成片用 NVENC 编码；没有 NVIDIA 显卡时 Remotion 会自动退回 libx264。
+- `export_web.sh` 用 x264 两遍编码，按片长算码率，把网页版控制在约 21 MiB：Cloudflare Pages 单个文件不能超过 25 MiB。
 - `scripts/bench.sh <名字> [参数]` 渲染前 10 秒，比较不同设置的速度和显卡占用。
 - `node scripts/gpu_probe.mjs` 检查无头 Chrome 实际用的 WebGL 渲染器（结果写到 `out/gpu_*.png`）。实测：不加参数是 SwiftShader（软件），`angle` 是 RTX 3060（D3D11）。注意 Remotion 每帧的 JS、排版、截屏和 JPEG 编码仍在 CPU 上，显卡主要负责合成和 NVENC 编码。
 
