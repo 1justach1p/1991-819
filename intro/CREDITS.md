@@ -8,19 +8,17 @@
 | 用途 | 文件 | 作者 / 来源 | 授权 |
 |---|---|---|---|
 | 8月19日清晨的莫斯科河与白宫 | [Moscow River and the Russian parliament (8000385970).jpg](https://commons.wikimedia.org/wiki/File:Moscow_River_and_the_Russian_parliament_(8000385970).jpg) | Ole Husby from Melhus, Norway | CC BY-SA 2.0 |
-| 加里宁大街上走向白宫的人群 | [August 1991 Kalininski prospect.jpg](https://commons.wikimedia.org/wiki/File:August_1991_Kalininski_prospect.jpg) | Ivan Simochkin | CC BY-SA 3.0 |
 | 叶利钦（人物卡） | [Boris Yeltsin waves.jpg](https://commons.wikimedia.org/wiki/File:Boris_Yeltsin_waves.jpg) | Пресс-служба Президента России | CC BY 4.0 |
 | 《告俄罗斯公民书》（《民主俄罗斯》报8月20日号外刊载） | [Democratic Russia. Special edition. 20.08.1991. img 05.jpg](https://commons.wikimedia.org/wiki/File:Democratic_Russia._Special_edition._20.08.1991._img_05.jpg) | Scanning Dmitry Makeev, scan date - 2018 year. | Public domain |
-| 8月22日斯摩棱斯克广场烧毁的无轨电车街垒 | [Smolenskaya (8000375415).jpg](https://commons.wikimedia.org/wiki/File:Smolenskaya_(8000375415).jpg) | Tove Knutsen | CC BY-SA 2.0 |
 | 8月21日上午街头的坦克车队 | [Withdrawal (8000379368).jpg](https://commons.wikimedia.org/wiki/File:Withdrawal_(8000379368).jpg) | Ole Husby from Melhus, Norway | CC BY-SA 2.0 |
 | 1991年7月31日克里姆林宫弗拉基米尔大厅（戈尔巴乔夫讲话） | [MT2154 - Trip to Moscow and Kiev, Signing Ceremony 07311991.webm](https://commons.wikimedia.org/wiki/File:MT2154_-_Trip_to_Moscow_and_Kiev,_Signing_Ceremony_07311991.webm) | TheBush41Library | Public domain |
-| 1991年7月29日莫斯科机场夜景 | [MT2143 - Trip to Moscow and Kiev, Departure from Andrews, Arrival in Moscow - 29 July 1991.webm](https://commons.wikimedia.org/wiki/File:MT2143_-_Trip_to_Moscow_and_Kiev,_Departure_from_Andrews,_Arrival_in_Moscow_-_29_July_1991.webm) | TheBush41Library | Public domain |
 | 1991年8月19日，叶利钦在白宫前的坦克上宣读《告俄罗斯公民书》 | yeltsin_tank_19aug.jpg | 项目作者提供 | — |
 | 记者会一段：1991年8月19日紧急委员会记者会全景（主席台左起：季贾科夫、斯塔罗杜布采夫、普戈、亚纳耶夫、巴克拉诺夫） | press_conference_19aug.jpg | 项目作者提供 | — |
 | 记者会一段：同场近景（左普戈，右亚纳耶夫），亚纳耶夫人物卡头像 | press_closeup_19aug.jpg | 项目作者提供 | — |
 | 12月25日克里姆林宫降旗录像 | flag_lowering_1991.mp4（截取26.5—36秒，去掉原声） | 项目作者提供 | — |
-| 8月20—22日的莫斯科：马涅日广场上的装甲车、白宫前的人群与街垒、无轨电车街垒、遇难者牺牲处的鲜花；政变失败后白宫前的三色旗 | Seventeen Moments in Soviet History 网站转载的苏联录像（原始来源：克拉斯诺戈尔斯克俄罗斯国家影像档案馆） | — |
-| 8月20日苏联电视《时间》节目：坦克纵队、市民爬上坦克 | 同上 | — |
+| 8月20—22日的莫斯科：白宫前的人群、无轨电车街垒、遇难者牺牲处的鲜花；政变失败后白宫前的三色旗 | Seventeen Moments in Soviet History 网站转载的苏联录像（原始来源：克拉斯诺戈尔斯克俄罗斯国家影像档案馆） | — |
+| 1991年8月的新闻录像：8月19日的装甲车队、红场上的坦克、电视播音员、叶利钦登上坦克、市民推水泥管筑街垒（《The Soviet Coup: Day One》，World Monitor）；福罗斯录像、白宫前的人群、白宫的守卫者、隧道事件中燃烧的无轨电车、伏努科沃机场的戈尔巴乔夫（ABC News《The Week That Shook The World》）；隧道夜景（美联社） | 项目作者提供 | — |
+| 电视机（播音员与《天鹅湖》两段） | [Тешевицы, Электроника 25тц (10623490335).jpg](https://commons.wikimedia.org/wiki/File:%D0%A2%D0%B5%D1%88%D0%B5%D0%B2%D0%B8%D1%86%D1%8B,_%D0%AD%D0%BB%D0%B5%D0%BA%D1%82%D1%80%D0%BE%D0%BD%D0%B8%D0%BA%D0%B0_25%D1%82%D1%86_(10623490335).jpg) | Vasilyev Serge | CC BY 2.0 |
 | 降旗记录书（1991年12月25日，原载《历史学家》2021年第12期） | [Акт спуска флага СССР над Кремлем и поднятии флага России 25 декабря 2021 года.jpg](https://commons.wikimedia.org/wiki/File:Акт_спуска_флага_СССР_над_Кремлем_и_поднятии_флага_России_25_декабря_2021_года.jpg) | 官方文件 | Public domain（PD-RU-exempt） |
 | 柴可夫斯基《天鹅湖》第10号 Scène（历史录音） | [Tchaikovsky Swan Lake Op.20 No.10. Scène.ogg](https://commons.wikimedia.org/wiki/File:Tchaikovsky_Swan_Lake_Op.20_No.10._Sc%C3%A8ne.ogg) | Pyotr Ilyich Tchaikovsky | Public domain |
 | 紧急委员会《苏联领导人声明》电台原声 | [Заявление ГКЧП СССР.oga](https://commons.wikimedia.org/wiki/File:%D0%97%D0%B0%D1%8F%D0%B2%D0%BB%D0%B5%D0%BD%D0%B8%D0%B5_%D0%93%D0%9A%D0%A7%D0%9F_%D0%A1%D0%A1%D0%A1%D0%A0.oga) | ГКЧП | Public domain |
@@ -28,4 +26,4 @@
 使用了 CC BY-SA 授权的照片，因此本影片作为改编作品，按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供。
 照片均做了调色、裁切与推拉镜头处理。
 
-<sub>注：标为“项目作者提供”的四项素材，以及取自 Seventeen Moments 的录像，授权信息待补充。</sub>
+<sub>注：标为“项目作者提供”的素材，以及取自 Seventeen Moments 的录像，授权信息待补充。</sub>

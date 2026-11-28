@@ -2,7 +2,9 @@ import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import { camAt, PLACES, toScreen, USSRMap } from '../components/USSRMap';
-import { focusP, PersonCard } from '../components/Paper';
+import { focusP } from '../components/Paper';
+import { ArchiveClip, Caption } from '../components/Media';
+import { archiveFilter } from '../lib/style';
 import { chunkAt, hlAt, lineAt } from '../lib/timeline';
 
 export const S2Foros: React.FC = () => {
@@ -33,7 +35,11 @@ export const S2Foros: React.FC = () => {
           { at: [fx, fy], label: '福罗斯', sub: '总统别墅', from: foros, labelDx: 16, labelDy: 34 },
         ]}
       />
-      <PersonCard photo="photos/gorbachev_still.jpg" name="戈尔巴乔夫" ru="М. С. ГОРБАЧЁВ" role="苏联总统，正在福罗斯休假" inAt={card} x={1280} y={220} w={500} photoPos="50% 30%" />
+      {/* 戈尔巴乔夫 8 月 20 日在福罗斯别墅里用家用摄像机录下的声明（画面右下是机内日期） */}
+      <Sequence from={card}>
+        <ArchiveClip src="video/tv_foros_tape.mp4" dur={600} kb={{ scale: [1.04, 1.12] }} filter={archiveFilter(0.8, 0.95, 1.1, 0.05)} />
+        <Caption text="8月20日，戈尔巴乔夫在福罗斯别墅里录下的声明" delay={6} />
+      </Sequence>
       <Sequence from={cutAt - 2} durationInFrames={20}>
         <Audio src={staticFile('sfx/static.wav')} volume={0.3} />
       </Sequence>

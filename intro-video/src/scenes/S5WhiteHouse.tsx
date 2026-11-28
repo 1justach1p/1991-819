@@ -1,10 +1,10 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, Easing, Img, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { Caption, KenBurns } from '../components/Media';
+import { ArchiveClip, Caption, KenBurns } from '../components/Media';
 import { FocusImage, focusP, PersonCard } from '../components/Paper';
 import { archiveFilter, C, FANG, MONO, rnd, SANS, SERIF } from '../lib/style';
-import { hlAt, lineAt, sceneDur } from '../lib/timeline';
+import { hlAt, lineAt, sceneDur, wordAt } from '../lib/timeline';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
@@ -160,20 +160,23 @@ const PressCloseup: React.FC<{ from: number; dur: number }> = ({ from, dur }) =>
 export const S5WhiteHouse: React.FC = () => {
   const l9 = lineAt('l09');
   const l10 = lineAt('l10');
-  const yel = hlAt('l09', '叶利钦');
+  const read = wordAt('l09', '宣读') - 4; // 说到“宣读”时从爬上坦克的录像切到照片
   const appeal = hlAt('l09', '《告俄罗斯公民书》');
   const mark = hlAt('l09', '反宪法的政变');
   const yan = hlAt('l10', '亚纳耶夫');
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       <Sequence durationInFrames={l9 - 2}>
-        <KenBurns src="photos/kalinin_march.jpg" dur={l9} kb={{ scale: [1.06, 1.2], x: [-2, 2] }} filter={archiveFilter(0, 0.85, 1.2, 0.15)} />
-        <Caption text="8月19日，加里宁大街上走向白宫的人群" delay={6} />
+        <ArchiveClip src="video/tv_crowd_wh.mp4" dur={l9} kb={{ scale: [1.04, 1.1] }} filter={archiveFilter(0.75, 0.95, 1.1, 0.1)} />
+        <Caption text="8月19日，白宫前" delay={6} />
       </Sequence>
       <Sequence from={l9 - 2} durationInFrames={l10 - l9 + 2}>
         <YeltsinTank dur={l10 - l9} dim={appeal - l9 + 2} />
+        <Sequence durationInFrames={read - l9 + 2}>
+          <ArchiveClip src="video/tv_yeltsin_climb.mp4" dur={read - l9 + 2} kb={{ scale: [1.06, 1.12] }} filter={archiveFilter(0.75, 0.95, 1.1, 0.1)} />
+        </Sequence>
         <Caption text="1991年8月19日，白宫前，叶利钦站上坦克" delay={4} top />
-        <Sequence from={yel - l9 + 2} layout="none">
+        <Sequence from={read - l9 + 2} layout="none">
           <PersonCard photo="photos/yeltsin_waves.jpg" name="叶利钦" ru="Б. Н. ЕЛЬЦИН" role="俄罗斯联邦总统，6月刚刚当选" inAt={0} x={110} y={290} w={450} photoPos="35% 30%" />
         </Sequence>
         <Sequence  layout="none">

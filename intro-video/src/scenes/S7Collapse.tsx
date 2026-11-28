@@ -77,8 +77,8 @@ export const S7Collapse: React.FC = () => {
         </Sequence>
       </Sequence>
       <Sequence from={l16}>
-        <ArchiveClip src="video/airport_night.mp4" trimBefore={270} dur={dur - l16} filter={archiveFilter(0.35, 1.05, 1.15, 0.15)} kb={{ scale: [1.05, 1.15] }} />
-        <Caption text="1991年7月，莫斯科机场的夜晚（资料影像）" delay={4} top />
+        <ArchiveClip src="video/tv_vnukovo.mp4" dur={dur - l16} filter={archiveFilter(0.8, 1.0, 1.1, 0.05)} kb={{ scale: [1.04, 1.1] }} />
+        <Caption text="8月22日凌晨，伏努科沃机场" delay={4} top />
       </Sequence>
       {Array.from({ length: Math.max(0, Math.floor((l15 - 20) / 30)) }, (_, i) => (
         <Sequence key={i} from={10 + i * 30} durationInFrames={8}>

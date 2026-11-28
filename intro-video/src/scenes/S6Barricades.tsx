@@ -1,7 +1,7 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, Easing, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { ArchiveClip, Caption, KenBurns } from '../components/Media';
+import { ArchiveClip, Caption } from '../components/Media';
 import { WallClock } from '../components/Clock';
 import { DocLine, DocTitle, focusP, Paper, Soft } from '../components/Paper';
 import { archiveFilter, C, FANG, MONO, SERIF } from '../lib/style';
@@ -34,6 +34,7 @@ export const S6Barricades: React.FC = () => {
   const body = wordAt('l11', '自己') - 4;
   const swap = wordAt('l11', '在') - 4;
   const flowers = names - 8; // 说到“三个人”时切到牺牲处的鲜花
+  const fire = wordAt('l13', '地下') - 4;
   const tape = archiveFilter(0.7, 0.95, 1.1, 0.1);
   return (
     <AbsoluteFill style={{ background: '#000' }}>
@@ -46,10 +47,10 @@ export const S6Barricades: React.FC = () => {
         <ArchiveClip src="video/sm_trolley_barricade.mp4" dur={body - trolley} kb={{ scale: [1.06, 1.1] }} filter={tape} />
       </Sequence>
       <Sequence from={body} durationInFrames={swap - body}>
-        <ArchiveClip src="video/sm_crowd_on_tank.mp4" dur={swap - body} kb={{ scale: [1.14, 1.2] }} filter={tape} />
+        <ArchiveClip src="video/tv_defenders.mp4" dur={swap - body} kb={{ scale: [1.06, 1.12] }} filter={tape} />
       </Sequence>
       <Sequence from={swap} durationInFrames={thunder - swap}>
-        <ArchiveClip src="video/sm_barricade_wh.mp4" dur={thunder - swap} kb={{ scale: [1.06, 1.1] }} filter={tape} />
+        <ArchiveClip src="video/tv_pipe_barricade.mp4" dur={thunder - swap} kb={{ scale: [1.06, 1.1] }} filter={tape} />
       </Sequence>
       {/* “雷霆” */}
       <Sequence from={thunder} durationInFrames={tunnel - thunder}>
@@ -76,14 +77,18 @@ export const S6Barricades: React.FC = () => {
       </Sequence>
       {/* 隧道 */}
       <Sequence from={tunnel}>
-        <Sequence durationInFrames={flowers - tunnel}>
-          <KenBurns src="photos/trolleybus_burnt.jpg" dur={flowers - tunnel} kb={{ scale: [1.05, 1.16], x: [0, 2] }} filter={archiveFilter(0, 0.82, 1.2, 0.1)} />
+        {/* “午夜过后，花园环路的地下隧道里”：当夜隧道的录像，接燃烧的无轨电车 */}
+        <Sequence durationInFrames={fire - tunnel}>
+          <ArchiveClip src="video/tv_tunnel_night.mp4" dur={fire - tunnel} kb={{ scale: [1.06, 1.12] }} filter={archiveFilter(0.8, 1.15, 1.1, 0.05)} />
+          <Caption text="8月20日深夜，花园环路" delay={4} />
+        </Sequence>
+        <Sequence from={fire - tunnel} durationInFrames={flowers - fire}>
+          <ArchiveClip src="video/tv_tunnel_fire.mp4" dur={flowers - fire} kb={{ scale: [1.06, 1.12] }} filter={tape} />
         </Sequence>
         <Sequence from={flowers - tunnel}>
           <ArchiveClip src="video/sm_flowers.mp4" dur={dur - flowers} kb={{ scale: [1.06, 1.14] }} filter={tape} />
         </Sequence>
         <AbsoluteFill style={{ background: 'linear-gradient(90deg, rgba(0,0,0,0.05), rgba(0,0,0,0.55))' }} />
-        <Caption text="8月22日，斯摩棱斯克广场上被烧毁的无轨电车街垒" delay={4} top />
         <div style={{ position: 'absolute', right: 120, top: 360, display: 'flex', flexDirection: 'column', gap: 22 }}>
           {VICTIMS.map(([cn, ru, age], i) => {
             const at = names - tunnel + i * 14;

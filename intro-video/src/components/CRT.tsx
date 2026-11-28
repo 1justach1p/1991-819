@@ -1,56 +1,6 @@
 import React from 'react';
-import { AbsoluteFill, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Easing, Img, staticFile, useCurrentFrame } from 'remotion';
 import { NoiseCanvas } from './FilmLook';
-import { rnd } from '../lib/style';
-
-/** 老式显像管电视机：屏幕里放 children，带扫描线、轻微翻滚、噪点和屏幕弧面高光 */
-export const CRT: React.FC<{ w: number; h: number; x: number; y: number; children: React.ReactNode; noise?: number }> = ({ w, h, x, y, children, noise = 0.12 }) => {
-  const f = useCurrentFrame();
-  const roll = (f * 1.6) % (h + 120);
-  const jitter = rnd(f * 1.9) > 0.93 ? (rnd(f) - 0.5) * 10 : 0;
-  const sw = w - 120, sh = h - 140;
-  return (
-    <div style={{ position: 'absolute', left: x, top: y, width: w, height: h }}>
-      {/* 机壳 */}
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          borderRadius: 34,
-          background: 'linear-gradient(160deg, #3a3129 0%, #241e19 60%, #15110e 100%)',
-          boxShadow: '0 40px 90px rgba(0,0,0,0.8), inset 0 2px 0 rgba(255,255,255,0.08)',
-        }}
-      />
-      {/* 屏幕 */}
-      <div
-        style={{
-          position: 'absolute',
-          left: 40,
-          top: 40,
-          width: sw,
-          height: sh,
-          borderRadius: '42px / 36px',
-          overflow: 'hidden',
-          background: '#05070a',
-          boxShadow: 'inset 0 0 60px rgba(0,0,0,0.9)',
-        }}
-      >
-        <div style={{ position: 'absolute', inset: 0, translate: `${jitter}px 0px` }}>{children}</div>
-        <NoiseCanvas seed={f * 3 + 11} w={200} h={150} contrast={1.6} style={{ opacity: noise, mixBlendMode: 'screen', imageRendering: 'pixelated' }} />
-        <div style={{ position: 'absolute', inset: 0, backgroundImage: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0px, rgba(0,0,0,0.35) 2px, transparent 2px, transparent 5px)' }} />
-        <div style={{ position: 'absolute', left: 0, right: 0, top: roll - 120, height: 120, background: 'linear-gradient(180deg, transparent, rgba(255,255,255,0.06), transparent)' }} />
-        <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 35% 25%, rgba(255,255,255,0.12), transparent 45%), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.7) 100%)' }} />
-      </div>
-      {/* 旋钮 */}
-      <div style={{ position: 'absolute', right: 26, bottom: 28, display: 'flex', gap: 18 }}>
-        {[0, 1].map((i) => (
-          <div key={i} style={{ width: 22, height: 22, borderRadius: '50%', background: 'radial-gradient(circle at 35% 35%, #6a5d4f, #1c1712)' }} />
-        ))}
-      </div>
-      <div style={{ position: 'absolute', left: 50, bottom: 34, fontFamily: '"Courier New", monospace', fontSize: 16, letterSpacing: 4, color: 'rgba(200,180,150,0.45)' }}>РУБИН</div>
-    </div>
-  );
-};
 
 /** 电视里的《天鹅湖》：舞台、幕布、追光和片名 */
 export const SwanLakeScreen: React.FC = () => {
@@ -84,6 +34,44 @@ export const SwanLakeScreen: React.FC = () => {
         <div style={{ fontFamily: '"Courier New", serif', fontWeight: 700, fontSize: 64, color: '#f2f2f2', letterSpacing: 10, textShadow: '0 0 20px rgba(255,255,255,0.4)' }}>ЛЕБЕДИНОЕ ОЗЕРО</div>
         <div style={{ fontFamily: '"Courier New", serif', fontSize: 28, color: '#cfd6e2', letterSpacing: 8, marginTop: 14 }}>П. И. ЧАЙКОВСКИЙ</div>
       </AbsoluteFill>
+    </AbsoluteFill>
+  );
+};
+
+/** 一台真实的苏联电视机（“电子 25TC-421D”的照片，Commons，CC BY 2.0），屏幕里放 children（按 1440×1080 的 4:3 画面排版）。
+ *  push 从 0 到 1：镜头从整台电视越推越近，最后屏幕铺满画面，正好接上全屏的节目画面 */
+const IMG = { w: 1200, h: 829 };
+const SCREEN = { x: 214, y: 140, w: 536, h: 398, r: 34 }; // 屏幕在照片里的位置（像素）
+export const TVSet: React.FC<{ push: number; children: React.ReactNode }> = ({ push, children }) => {
+  const f = useCurrentFrame();
+  const e = Easing.in(Easing.cubic)(Math.max(0, Math.min(1, push)));
+  const s0 = 1.7, s1 = (1920 / SCREEN.w) * 1.05;
+  const c0 = { x: 620, y: 390 }, c1 = { x: SCREEN.x + SCREEN.w / 2, y: SCREEN.y + SCREEN.h / 2 };
+  const s = Math.exp(Math.log(s0) + (Math.log(s1) - Math.log(s0)) * e); // 缩放按对数插值
+  const cx = c0.x + (c1.x - c0.x) * e, cy = c0.y + (c1.y - c0.y) * e;
+  const k = (SCREEN.w * s) / 1440;
+  return (
+    <AbsoluteFill style={{ background: '#040302', overflow: 'hidden' }}>
+      <div style={{ position: 'absolute', left: 960 - cx * s, top: 540 - cy * s, width: IMG.w * s, height: IMG.h * s }}>
+        <Img src={staticFile('photos/tv_elektronika.jpg')} style={{ width: '100%', height: '100%', filter: 'brightness(0.42) contrast(1.15) saturate(0.75)' }} />
+        {/* 屏幕的光照到机壳和架子上 */}
+        <div
+          style={{
+            position: 'absolute',
+            left: (SCREEN.x - 260) * s,
+            top: (SCREEN.y - 220) * s,
+            width: (SCREEN.w + 520) * s,
+            height: (SCREEN.h + 440) * s,
+            background: 'radial-gradient(ellipse at center, rgba(150,175,210,0.28), rgba(150,175,210,0) 60%)',
+            mixBlendMode: 'screen',
+          }}
+        />
+        <div style={{ position: 'absolute', left: SCREEN.x * s, top: SCREEN.y * s, width: SCREEN.w * s, height: SCREEN.h * s, borderRadius: SCREEN.r * s, overflow: 'hidden', background: '#05070a' }}>
+          <div style={{ position: 'absolute', left: 0, top: 0, width: 1440, height: 1080, scale: String(k), transformOrigin: 'top left' }}>{children}</div>
+          <NoiseCanvas seed={f * 3 + 11} w={200} h={150} contrast={1.6} style={{ opacity: 0.07, mixBlendMode: 'screen', imageRendering: 'pixelated' }} />
+          <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 32% 22%, rgba(255,255,255,0.14), transparent 42%), radial-gradient(ellipse at center, transparent 58%, rgba(0,0,0,0.65) 100%)' }} />
+        </div>
+      </div>
     </AbsoluteFill>
   );
 };

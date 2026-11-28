@@ -1,11 +1,11 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { Caption, KenBurns } from '../components/Media';
+import { ArchiveClip, Caption, KenBurns } from '../components/Media';
 import { DocTitle, focusP, Paper, Soft, Typewriter } from '../components/Paper';
-import { CRT, SwanLakeScreen } from '../components/CRT';
-import { C, FANG, MONO } from '../lib/style';
-import { chunkAt, hlAt, lineAt } from '../lib/timeline';
+import { SwanLakeScreen, TVSet } from '../components/CRT';
+import { archiveFilter, C, FANG, MONO } from '../lib/style';
+import { chunkAt, hlAt, lineAt, sceneDur } from '../lib/timeline';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
@@ -37,14 +37,14 @@ export const S3Dawn: React.FC = () => {
         <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(10,20,35,0.35), rgba(0,0,0,0.5))' }} />
         <Caption text="8月19日清晨，莫斯科河与白宫" delay={10} />
         {/* 塔斯社电讯 */}
-        <Paper x={100} y={225} w={850} inAt={l5} rotate={-1} from="left" dark>
+        <Paper x={100} y={225} w={850} inAt={c2 - 6} rotate={-1} from="left" dark>
           <Soft p={pA}>
-            <Typewriter text="ТАСС  1991.08.19  06:00" start={l5 + 8} cps={26} style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, color: C.redHot, letterSpacing: 2 }} />
+            <Typewriter text="ТАСС  1991.08.19  06:00" start={c2 - 4} cps={40} style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, color: C.redHot, letterSpacing: 2 }} />
             <div style={{ height: 2, background: 'rgba(255,255,255,0.2)', margin: '18px 0 22px' }} />
-            <Typewriter text="【苏联副总统令】" start={l5 + 30} cps={16} style={{ fontFamily: FANG, fontSize: 30, lineHeight: 1.55, color: C.amber }} />
+            <Typewriter text="【苏联副总统令】" start={c2 + 2} cps={24} style={{ fontFamily: FANG, fontSize: 30, lineHeight: 1.55, color: C.amber }} />
           </Soft>
           <Soft p={pB}>
-            <Typewriter text="戈尔巴乔夫因健康原因不能履行总统职务，" start={c2} cps={14} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
+            <Typewriter text="戈尔巴乔夫因健康原因不能履行总统职务，" start={c2 + 8} cps={16} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
           </Soft>
           <Soft p={pA}>
             <Typewriter text="由副总统亚纳耶夫代行总统职权。" start={c2 + 50} cps={14} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
@@ -72,13 +72,20 @@ export const S3Dawn: React.FC = () => {
           </div>
         </Paper>
       </Sequence>
+      {/* 8 月 19 日清晨，苏联中央电视台的播音员宣读紧急委员会的文件 */}
+      {/* 镜头从一台电视机不断推近，屏幕铺满画面时切到电文 */}
+      <Sequence durationInFrames={c2 - 2}>
+        <TVSet push={interpolate(f, [0, c2 - 6], [0, 1], clamp)}>
+          <ArchiveClip src="video/tv_announcer.mp4" dur={c2} kb={{ scale: [1.0, 1.0] }} filter={archiveFilter(0.8, 1.0, 1.1, 0.05)} />
+        </TVSet>
+        <Caption text="8月19日，苏联中央电视台" delay={4} />
+      </Sequence>
       {/* 电视里的《天鹅湖》 */}
       <Sequence from={tv - 6}>
         <AbsoluteFill style={{ opacity: tvIn, background: 'radial-gradient(ellipse at 50% 55%, #1a1612 0%, #070605 70%)' }}>
-          <CRT x={410} y={150} w={1100} h={800}>
+          <TVSet push={interpolate(f, [tv - 6, sceneDur('dawn')], [0, 0.35], clamp)}>
             <SwanLakeScreen />
-          </CRT>
-          <div style={{ position: 'absolute', left: 0, right: 0, top: 150, height: 800, background: 'radial-gradient(ellipse at 50% 50%, rgba(120,150,200,0.12), transparent 60%)', mixBlendMode: 'screen' }} />
+          </TVSet>
           <Caption text="8月19日，苏联中央电视台（示意）" delay={10} />
         </AbsoluteFill>
       </Sequence>

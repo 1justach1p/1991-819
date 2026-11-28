@@ -10,40 +10,43 @@ mkdir -p $P/photos $P/video $P/audio $P/sfx $P/fonts
 img() { # 源文件 目标名：最长边 2400，统一 jpg
   ffmpeg -y -loglevel error -i "$1" -vf "scale='min(2400,iw)':-2" -q:v 3 "$P/photos/$2.jpg"
 }
-img "$DL/photos/10_10_gkchp.jpg"                                          doc_decree59
-img "$DL/photos/1991_August_Moscow.jpg"                                   tunnel_flowers
-img "$DL/photos/1991_Oleg_Klimov_Liberty_SU.jpg"                          yeltsin_balcony
-img "$DL/photos/1991_coup_attempt4.jpg"                                   bridge_t80
-img "$DL/photos/August_1991_Kalininski_prospect.jpg"                      kalinin_march
-img "$DL/photos/August_1991_Manezhnaya_Square.jpg"                        manezhnaya
-img "$DL/photos/Boris_Yeltsin_22_August_1991_1.jpg"                       yeltsin_flag
 img "$DL/photos/Boris_Yeltsin_waves.jpg"                                  yeltsin_waves
 img "$DL/photos/Moscow_River_and_the_Russian_parliament__800038597.jpg"   river_monday
-img "$DL/photos/Smolenskaya__8000375415_.jpg"                             trolleybus_burnt
-img "$DL/photos/Tanks_by_the_White_House__8000381755_.jpg"                tanks_wh
 img "$DL/photos2/Democratic_Russia__Special_edition__20_0_9b5d63.jpg"     doc_appeal
 img "$DL/photos2/Withdrawal__8000379368__ebf084.jpg"                      withdrawal
-img "$DL/photos3/White_House_Moscow___August_1991_defence_7f60f9.jpg"     wh_defences
+img "$DL/tv/elektronika_25tc.jpg"                                       tv_elektronika   # Commons：Тешевицы, Электроника 25тц (10623490335).jpg，CC BY 2.0
 
 clip() { # 源 起点 时长 目标名：去声、H.264、30fps
   ffmpeg -y -loglevel error -ss "$2" -i "$1" -t "$3" -an -r 30 -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p "$P/video/$4.mp4"
 }
 clip "$DL/media/mt2154.mov" 70  16 gorbachev_podium   # 1991-07-31 克里姆林宫圣乔治大厅，戈尔巴乔夫讲话
 clip "$DL/media/mt2154.mov" 10  12 kremlin_hall       # 同上，大厅全景
-clip "$DL/media/mt2143.mov" 190 30 airport_night      # 1991-07-29 夜，莫斯科机场仪仗
-clip "$DL/media/mt2143.mov" 244 12 drummers           # 同上，红星军鼓
-clip "$DL/media/mt2159.mov" 96  14 rada_hall          # 1991-08-01 基辅，乌克兰最高苏维埃会场
-clip "$DL/media/mt2159.mov" 842 16 rada_wide          # 同上，全景
 # 1991 年 8 月的苏联录像，取自 Seventeen Moments in Soviet History 网站（原始来源：克拉斯诺戈尔斯克俄罗斯国家影像档案馆；授权待确认）
-clip "$DL/sm1991/82091.mp4"  6.0  4.8 sm_tank_column        # 8月20日《时间》节目：坦克纵队穿过人群
-clip "$DL/sm1991/30819b.mp4" 10.6 3.6 sm_manege_btr         # 马涅日广场，克里姆林宫塔楼前的装甲车
 clip "$DL/sm1991/30819b.mp4" 69.0 6.0 sm_crowd_wh           # 白宫前的人群与坦克
-clip "$DL/sm1991/30819b.mp4" 24.5 5.5 sm_barricade_wh       # 白宫前的街垒
 clip "$DL/sm1991/30819b.mp4" 35.8 5.7 sm_trolley_barricade  # 无轨电车筑成的街垒
-clip "$DL/sm1991/82091.mp4"  56.5 4.0 sm_crowd_on_tank      # 8月20日，市民爬上坦克与士兵交谈
 clip "$DL/sm1991/30819b.mp4" 50.6 5.2 sm_flowers            # 遇难者牺牲处的鲜花
 clip "$DL/sm1991/31798a.mp4" 67.5 6.0 sm_flag_rally         # 政变失败后，白宫前人群传过巨幅三色旗
-ffmpeg -y -loglevel error -ss 236 -i "$DL/media/mt2154.mov" -frames:v 1 -q:v 2 "$P/photos/gorbachev_still.jpg"
+# 1991 年 8 月的新闻录像（项目作者提供，原始文件放在仓库根目录的 参考/，不入库）
+# ABC：ABC News《The Week That Shook The World: The Soviet Coup》（1991）；D1：《The Soviet Coup: Day One, August 19th 1991》（World Monitor）；AP：美联社资料片
+REF=${REF:-../参考}  # 仓库根目录的 参考/（在别的工作区里运行时用环境变量指定）
+ABC=$(ls "$REF"/*"[LUzc2Ilw_O8]".webm)
+D1=$(ls "$REF"/*"[LsF4c06txHM]".webm)
+AP=$(ls "$REF"/*"[33QC3HVVym0]".webm)
+EDGE="crop=iw*0.96:ih*0.96"
+clipv() { # 源 起点 时长 目标名 画面滤镜
+  ffmpeg -y -loglevel error -ss "$2" -i "$1" -t "$3" -an -vf "$5" -r 30 -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p "$P/video/$4.mp4"
+}
+clipv "$D1"  13.9   3.8 tv_apc_column    "scale=640:480,setsar=1,$EDGE"   # 8月19日，装甲车队开上大街
+clipv "$D1"  27.0   4.0 tv_redsq_tanks   "scale=640:480,setsar=1,$EDGE"   # 8月19日，红场上的坦克
+clipv "$D1"  35.0   3.3 tv_announcer     "scale=640:480,setsar=1,$EDGE"   # 8月19日，苏联中央电视台播音员宣读紧急委员会文件
+clipv "$ABC" 31.0  12.0 tv_foros_tape    "$EDGE"                          # 戈尔巴乔夫在福罗斯别墅里录下的声明（机内日期 20.8.91）
+clipv "$ABC" 726.0  3.8 tv_crowd_wh      "$EDGE"                          # 8月19日，白宫前的人群与坦克
+clipv "$D1"  126.0  5.5 tv_yeltsin_climb "scale=640:480,setsar=1,$EDGE"   # 8月19日，叶利钦登上坦克
+clipv "$D1"  197.2  7.0 tv_pipe_barricade "scale=640:480,setsar=1,$EDGE"  # 8月19日，市民推水泥管筑街垒
+clipv "$ABC" 2112.5 5.0 tv_defenders     "$EDGE"                          # 白宫的保卫者，带着防毒面具
+clipv "$AP"  340.0  9.0 tv_tunnel_night  "crop=480:360:80:0,$EDGE"        # 8月20日深夜，花园环路地下隧道
+clipv "$ABC" 1724.0 6.0 tv_tunnel_fire   "$EDGE"                          # 隧道事件中燃烧的无轨电车
+clipv "$ABC" 2888.0 12.0 tv_vnukovo      "$EDGE"                          # 8月22日凌晨，伏努科沃机场的戈尔巴乔夫
 
 ffmpeg -y -loglevel error -i "$DL/media/swan10.mp3" -c:a libmp3lame -q:a 2 "$P/audio/swan_lake_no10.mp3"
 ffmpeg -y -loglevel error -i "$DL/media/gkchp_statement.mp3" -t 40 -c:a libmp3lame -q:a 2 "$P/audio/gkchp_statement.mp3"
