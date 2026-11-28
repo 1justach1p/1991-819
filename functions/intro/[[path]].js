@@ -3,6 +3,8 @@
  * Cloudflare Pages 的静态文件不支持 Range：请求哪一段都返回 200 和整个文件。
  * iPhone/iPad 的 Safari 播放视频前会先要前两个字节，拿不到 206 分段响应就不播放。
  * 这里把静态文件取出来，按 Range 截取后返回 206；其他路径不经过这个函数（不占免费额度）。
+ * 函数里拿到的静态文件响应不一定带 Content-Length（平台发给浏览器时才补上），
+ * 所以构建时 tools/cf_build.sh 会把 intro/ 下每个文件的大小写进 intro/_sizes.json 备查。
  * GitHub Pages 本身支持 Range，这个文件在那边不起作用。 */
 
 const RANGE = /^bytes=(\d*)-(\d*)$/;
@@ -28,6 +30,19 @@ function slice(body, start, end) {
   });
 }
 
+// 文件大小：优先用 Content-Length，没有就查构建时生成的清单
+async function assetSize(ctx, res) {
+  const cl = Number(res.headers.get('Content-Length'));
+  if (cl > 0) return [cl, 'header'];
+  try {
+    const url = new URL(ctx.request.url);
+    const name = decodeURIComponent(url.pathname.replace(/^\/intro\//, ''));
+    const m = await ctx.env.ASSETS.fetch(new URL('/intro/_sizes.json', url));
+    if (m.ok) { const n = Number((await m.json())[name]); if (n > 0) return [n, 'manifest']; }
+  } catch (e) {}
+  return [0, 'none'];
+}
+
 export async function onRequest(ctx) {
   const { request } = ctx;
   if (request.method !== 'GET' && request.method !== 'HEAD') return ctx.next();
@@ -35,7 +50,8 @@ export async function onRequest(ctx) {
   if (res.status !== 200) return res;              // 304、404 等原样返回
   const headers = new Headers(res.headers);
   headers.set('Accept-Ranges', 'bytes');
-  const size = Number(res.headers.get('Content-Length'));
+  const [size, src] = await assetSize(ctx, res);
+  headers.set('X-Size-Source', src);               // 诊断用：header / manifest / none
   const range = request.headers.get('Range');
   const ifRange = request.headers.get('If-Range');
   const m = range && RANGE.exec(range.trim());

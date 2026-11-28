@@ -4,6 +4,19 @@
 # Cloudflare Pages 单个文件不能超过 25 MiB，超过就在这里报错，免得部署到一半失败。
 set -eu
 cd "$(dirname "$0")/.."
+# Pages Function（functions/intro）里拿不到静态文件的 Content-Length，这里把 intro/ 下的文件大小记下来
+{
+  printf '{'
+  first=1
+  for f in intro/*; do
+    [ -f "$f" ] || continue
+    [ "$f" = intro/_sizes.json ] && continue
+    [ "$first" -eq 1 ] || printf ','
+    first=0
+    printf '"%s":%s' "$(basename "$f")" "$(wc -c < "$f" | tr -d ' ')"
+  done
+  printf '}\n'
+} > intro/_sizes.json
 rm -rf site
 mkdir site
 cp -R index.html css js fonts intro site/

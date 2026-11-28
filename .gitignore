@@ -1,6 +1,7 @@
 .claude/
 dist/
 site/
+intro/_sizes.json
 tools/orig/
 tools/_*
 node_modules/
