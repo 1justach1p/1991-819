@@ -28,6 +28,7 @@ bash scripts/export_web.sh     # 压成 720p、响度标准化，写入 ../intro
 - 地图（`src/components/USSRMap.tsx`）画成摊在桌上的一张印刷政区图，用对焦突出要讲的地方。
 - 风格参考素材放在仓库根目录的 `参考/`，已加入 .gitignore，不入库。
 - 1991 年 8 月的苏联录像取自 Seventeen Moments in Soviet History 网站（原始素材放在 `_dl/sm1991/`，不入库），截取方式见 `scripts/prepare_assets.sh`。
-- 当年的新闻录像（ABC News、World Monitor、美联社）放在仓库根目录的 `参考/`，由 `scripts/prepare_assets.sh` 截取到 `public/video/tv_*.mp4`；在别的工作区里运行时用环境变量 `REF` 指定参考目录。
+- 当年的新闻录像（ABC News、World Monitor、美联社，以及苏联中央电视台 8 月 19 日的《时间》节目）放在仓库根目录的 `参考/`，由 `scripts/prepare_assets.sh` 截取到 `public/video/tv_*.mp4`；在别的工作区里运行时用环境变量 `REF` 指定参考目录。
 - 电视里的画面（播音员、《天鹅湖》）放进一台真实电视机的照片里（`src/components/CRT.tsx` 的 `TVSet`），镜头从整台电视推近到屏幕铺满画面。
+- 背景音乐用柴可夫斯基《悲怆》（Musopen 录音，公有领域）：第一乐章开头垫在《天鹅湖》前后，凌晨三点只留钟声，飞回莫斯科起接第四乐章；旁白时自动压低（`Intro.tsx` 的 `ducked`）。
 - 字体：字幕用思源黑体，标题与文件用华文中宋/仿宋，打字机用 Courier New（均为本机系统字体）；片尾 logo 用游戏自带的像素字体。

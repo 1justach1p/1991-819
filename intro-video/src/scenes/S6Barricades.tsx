@@ -79,7 +79,7 @@ export const S6Barricades: React.FC = () => {
       <Sequence from={tunnel}>
         {/* “午夜过后，花园环路的地下隧道里”：当夜隧道的录像，接燃烧的无轨电车 */}
         <Sequence durationInFrames={fire - tunnel}>
-          <ArchiveClip src="video/tv_tunnel_night.mp4" dur={fire - tunnel} kb={{ scale: [1.06, 1.12] }} filter={archiveFilter(0.8, 1.15, 1.1, 0.05)} />
+          <ArchiveClip src="video/tv_tunnel_night.mp4" dur={fire - tunnel} kb={{ scale: [1.0, 1.22], y: [0, -2] }} filter={archiveFilter(0.8, 1.15, 1.1, 0.05)} />
           <Caption text="8月20日深夜，花园环路" delay={4} />
         </Sequence>
         <Sequence from={fire - tunnel} durationInFrames={flowers - fire}>

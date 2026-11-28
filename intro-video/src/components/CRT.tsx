@@ -41,12 +41,13 @@ export const SwanLakeScreen: React.FC = () => {
 /** 一台真实的苏联电视机（“电子 25TC-421D”的照片，Commons，CC BY 2.0），屏幕里放 children（按 1440×1080 的 4:3 画面排版）。
  *  push 从 0 到 1：镜头从整台电视越推越近，最后屏幕铺满画面，正好接上全屏的节目画面 */
 const IMG = { w: 1200, h: 829 };
-const SCREEN = { x: 214, y: 140, w: 536, h: 398, r: 34 }; // 屏幕在照片里的位置（像素）
+// 照片原本是歪着拍的，已在 scripts/prepare_assets.sh 里做透视校正，屏幕成为端正的长方形
+const SCREEN = { x: 220, y: 136, w: 521, h: 380, r: 30 }; // 屏幕在校正后照片里的位置（像素）
 export const TVSet: React.FC<{ push: number; children: React.ReactNode }> = ({ push, children }) => {
   const f = useCurrentFrame();
   const e = Easing.in(Easing.cubic)(Math.max(0, Math.min(1, push)));
-  const s0 = 1.7, s1 = (1920 / SCREEN.w) * 1.05;
-  const c0 = { x: 620, y: 390 }, c1 = { x: SCREEN.x + SCREEN.w / 2, y: SCREEN.y + SCREEN.h / 2 };
+  const s0 = 1.95, s1 = (1920 / SCREEN.w) * 1.05; // 起始取景避开照片边缘校正时拉出的部分
+  const c0 = { x: 600, y: 385 }, c1 = { x: SCREEN.x + SCREEN.w / 2, y: SCREEN.y + SCREEN.h / 2 };
   const s = Math.exp(Math.log(s0) + (Math.log(s1) - Math.log(s0)) * e); // 缩放按对数插值
   const cx = c0.x + (c1.x - c0.x) * e, cy = c0.y + (c1.y - c0.y) * e;
   const k = (SCREEN.w * s) / 1440;

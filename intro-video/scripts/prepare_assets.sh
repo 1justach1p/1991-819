@@ -14,7 +14,8 @@ img "$DL/photos/Boris_Yeltsin_waves.jpg"                                  yeltsi
 img "$DL/photos/Moscow_River_and_the_Russian_parliament__800038597.jpg"   river_monday
 img "$DL/photos2/Democratic_Russia__Special_edition__20_0_9b5d63.jpg"     doc_appeal
 img "$DL/photos2/Withdrawal__8000379368__ebf084.jpg"                      withdrawal
-img "$DL/tv/elektronika_25tc.jpg"                                       tv_elektronika   # Commons：Тешевицы, Электроника 25тц (10623490335).jpg，CC BY 2.0
+# 电视机照片（Commons：Тешевицы, Электроника 25тц (10623490335).jpg，CC BY 2.0）原本拍歪了：按屏幕四角做透视校正，让屏幕成为端正的长方形
+ffmpeg -y -loglevel error -i "$DL/tv/elektronika_25tc.jpg" -vf "perspective=23.33:4.11:1188.54:16.99:-13.51:829.01:1296.06:910.88:sense=source:interpolation=cubic" -q:v 2 "$P/photos/tv_elektronika.jpg"
 
 clip() { # 源 起点 时长 目标名：去声、H.264、30fps
   ffmpeg -y -loglevel error -ss "$2" -i "$1" -t "$3" -an -r 30 -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p "$P/video/$4.mp4"
@@ -25,23 +26,26 @@ clip "$DL/media/mt2154.mov" 10  12 kremlin_hall       # 同上，大厅全景
 clip "$DL/sm1991/30819b.mp4" 69.0 6.0 sm_crowd_wh           # 白宫前的人群与坦克
 clip "$DL/sm1991/30819b.mp4" 35.8 5.7 sm_trolley_barricade  # 无轨电车筑成的街垒
 clip "$DL/sm1991/30819b.mp4" 50.6 5.2 sm_flowers            # 遇难者牺牲处的鲜花
-clip "$DL/sm1991/31798a.mp4" 67.5 6.0 sm_flag_rally         # 政变失败后，白宫前人群传过巨幅三色旗
+clip "$DL/sm1991/31798a.mp4" 67.5 3.3 sm_flag_rally         # 政变失败后，白宫前人群传过巨幅三色旗
 # 1991 年 8 月的新闻录像（项目作者提供，原始文件放在仓库根目录的 参考/，不入库）
 # ABC：ABC News《The Week That Shook The World: The Soviet Coup》（1991）；D1：《The Soviet Coup: Day One, August 19th 1991》（World Monitor）；AP：美联社资料片
 REF=${REF:-../参考}  # 仓库根目录的 参考/（在别的工作区里运行时用环境变量指定）
 ABC=$(ls "$REF"/*"[LUzc2Ilw_O8]".webm)
 D1=$(ls "$REF"/*"[LsF4c06txHM]".webm)
 AP=$(ls "$REF"/*"[33QC3HVVym0]".webm)
+# VR：苏联中央电视台《时间》节目 1991 年 8 月 19 日晚的完整录像（俄罗斯国家广播电视档案馆上传）
+VR=$(ls "$REF"/*"[D_pI-OAAFcg]".webm)
 EDGE="crop=iw*0.96:ih*0.96"
 clipv() { # 源 起点 时长 目标名 画面滤镜
   ffmpeg -y -loglevel error -ss "$2" -i "$1" -t "$3" -an -vf "$5" -r 30 -c:v libx264 -crf 18 -preset slow -pix_fmt yuv420p "$P/video/$4.mp4"
 }
 clipv "$D1"  13.9   3.8 tv_apc_column    "scale=640:480,setsar=1,$EDGE"   # 8月19日，装甲车队开上大街
 clipv "$D1"  27.0   4.0 tv_redsq_tanks   "scale=640:480,setsar=1,$EDGE"   # 8月19日，红场上的坦克
-clipv "$D1"  35.0   3.3 tv_announcer     "scale=640:480,setsar=1,$EDGE"   # 8月19日，苏联中央电视台播音员宣读紧急委员会文件
+# 播音员维拉·舍别科宣读紧急委员会文件；抹掉左下角档案馆的台标，裁成 4:3
+clipv "$VR"  94.0   4.2 tv_announcer     "delogo=x=12:y=868:w=182:h=166,crop=1440:1080:9:0,scale=640:480,setsar=1"   # 8月19日，《时间》节目
 clipv "$ABC" 31.0  12.0 tv_foros_tape    "$EDGE"                          # 戈尔巴乔夫在福罗斯别墅里录下的声明（机内日期 20.8.91）
 clipv "$ABC" 726.0  3.8 tv_crowd_wh      "$EDGE"                          # 8月19日，白宫前的人群与坦克
-clipv "$D1"  126.0  5.5 tv_yeltsin_climb "scale=640:480,setsar=1,$EDGE"   # 8月19日，叶利钦登上坦克
+clipv "$D1"  126.25 5.2 tv_yeltsin_climb "scale=640:480,setsar=1,$EDGE"   # 8月19日，叶利钦登上坦克
 clipv "$D1"  197.2  7.0 tv_pipe_barricade "scale=640:480,setsar=1,$EDGE"  # 8月19日，市民推水泥管筑街垒
 clipv "$ABC" 2112.5 5.0 tv_defenders     "$EDGE"                          # 白宫的保卫者，带着防毒面具
 clipv "$AP"  340.0  9.0 tv_tunnel_night  "crop=480:360:80:0,$EDGE"        # 8月20日深夜，花园环路地下隧道
@@ -71,3 +75,14 @@ ffmpeg -y -loglevel error -f lavfi -i "aevalsrc='0.25*sin(2*PI*1000*t)*lt(mod(t,
 
 cp ../fonts/fusion-pixel-12px-proportional-sc.woff2 $P/fonts/
 ls -la $P/photos $P/video $P/audio $P/sfx | awk '{print $5, $9}'
+
+# 背景音乐：柴可夫斯基《第六交响曲“悲怆”》，Musopen 录音（Commons，公有领域）。
+# 第一乐章取前 80 秒、第四乐章取前 30 秒，各自统一到 -24 LUFS（旁白在 -20 LUFS，再由 Intro.tsx 在旁白时压低）
+cut_norm() { # 源 时长 目标名
+  ffmpeg -y -loglevel error -i "$1" -t "$2" -ac 2 -ar 48000 -c:a pcm_s16le /tmp/m.wav
+  I=$(ffmpeg -hide_banner -nostats -i /tmp/m.wav -af ebur128 -f null - 2>&1 | grep -E "^\s+I:" | tail -1 | awk '{print $2}')
+  G=$(python -c "print(round(-24-($I),2))")
+  ffmpeg -y -loglevel error -i /tmp/m.wav -af "volume=${G}dB,alimiter=limit=0.89:level=false,afade=t=out:st=$(python -c "print($2-1.5)"):d=1.5" -c:a libmp3lame -q:a 2 "$P/audio/$3.mp3"
+}
+cut_norm "$DL/music/pathetique_1.ogg" 80 pathetique_1   # Commons：Tchaikovsky, Symphony No. 6 In B Minor, Op. 74, 'Pathetique' - I. Adagio, Allegro Non Troppo.ogg
+cut_norm "$DL/music/pathetique_4.ogg" 30 pathetique_4   # Commons：Tchaikovsky, Symphony No. 6 in B minor, Op. 74, 'Pathetique' - IV. Finale Adagio lamentoso.ogg

@@ -32,14 +32,24 @@ const SCENE_COMPONENTS: Record<string, React.FC> = {
 const CUTS = SCENES.slice(1)
   .filter((sc) => sc.id !== 'return') // 结尾自己有倒带效果
   .map((sc) => sec(sc.from));
+// 段落内部也有雪花音效的切换点（电话线切断、记者会、隧道、撤军、机场）：画面同样闪一下，强度弱一些，声画一致
+const MINOR = [
+  sec(line('l03').start + line('l03').chunks[1].from) + 45,
+  sec(line('l10').start),
+  sec(line('l13').start),
+  sec(line('l15').start),
+  sec(line('l16').start),
+];
 const tearAt = (f: number) => {
   let t = 0;
   for (const b of CUTS) t = Math.max(t, interpolate(f, [b - 4, b - 1, b + 1, b + 4], [0, 1, 1, 0], clamp));
+  for (const b of MINOR) t = Math.max(t, interpolate(f, [b - 3, b - 1, b + 1, b + 3], [0, 0.55, 0.55, 0], clamp));
   return t;
 };
 const staticAt = (f: number) => {
   let s = 0;
   for (const b of CUTS) s = Math.max(s, interpolate(f, [b - 2, b, b + 2], [0, 0.55, 0], clamp));
+  for (const b of MINOR) s = Math.max(s, interpolate(f, [b - 2, b, b + 2], [0, 0.35, 0], clamp));
   return s;
 };
 
@@ -57,6 +67,8 @@ export const Intro: React.FC = () => {
   const tanks = sceneFrom('tanks');
   const swanOut = sec(line('l09').start);
   const ret = sceneFrom('return') + 8;
+  const threeAm = sec(line('l14').start); // 凌晨三点：只留钟声
+  const vnuk = sec(line('l16').start); // 飞回莫斯科起，接第四乐章
   const end = TOTAL_FRAMES;
   return (
     <AbsoluteFill style={{ background: '#000' }}>
@@ -84,10 +96,26 @@ export const Intro: React.FC = () => {
       <Audio
         src={staticFile('sfx/drone.mp3')}
         volume={(f) => {
-          const swan = (f > swanTv && f < swanOut) || f > ret ? 0.45 : 1;
+          const music = f < swanTv || (f > swanOut && f < threeAm) || (f > vnuk && f < ret);
+          const swan = (f > swanTv && f < swanOut) || f > ret || music ? 0.45 : 1;
           return interpolate(f, [0, 60, end - 60, end], [0, 0.34, 0.34, 0], clamp) * swan;
         }}
       />
+      {/* 背景音乐：柴可夫斯基《悲怆》（Musopen 录音，公有领域）。第一乐章开头垫在《天鹅湖》前后，
+          凌晨三点只留钟声，飞回莫斯科起接第四乐章“哀伤的柔板”到红旗降下；旁白时压低 */}
+      <Sequence name="pathetique I" durationInFrames={swanTv + 20}>
+        <Audio src={staticFile('audio/pathetique_1.mp3')} volume={(f) => interpolate(f, [0, 45, swanTv - 15, swanTv + 20], [0, 1, 1, 0], clamp) * ducked(f, 0.85, 0.3)} />
+      </Sequence>
+      <Sequence name="pathetique I (cont.)" from={swanOut - 20} durationInFrames={threeAm - swanOut + 20}>
+        <Audio
+          src={staticFile('audio/pathetique_1.mp3')}
+          trimBefore={swanTv}
+          volume={(f) => interpolate(f, [0, 30, threeAm - swanOut - 25, threeAm - swanOut + 20], [0, 1, 1, 0], clamp) * ducked(f + swanOut - 20, 0.85, 0.3)}
+        />
+      </Sequence>
+      <Sequence name="pathetique IV" from={vnuk - 10} durationInFrames={ret - vnuk + 30}>
+        <Audio src={staticFile('audio/pathetique_4.mp3')} volume={(f) => interpolate(f, [0, 30, ret - vnuk - 10, ret - vnuk + 30], [0, 1, 1, 0], clamp) * ducked(f + vnuk - 10, 0.85, 0.3)} />
+      </Sequence>
       {/* 电视里的《天鹅湖》（HMV 历史录音，公有领域），坦克进城时变成全频 */}
       <Sequence name="swan tv" from={swanTv} durationInFrames={tanks - swanTv}>
         <Audio src={staticFile('audio/swan_lake_tv.mp3')} volume={(f) => interpolate(f, [0, 20], [0, 0.42], clamp)} />

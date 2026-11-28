@@ -72,13 +72,13 @@ export const S3Dawn: React.FC = () => {
           </div>
         </Paper>
       </Sequence>
-      {/* 8 月 19 日清晨，苏联中央电视台的播音员宣读紧急委员会的文件 */}
+      {/* 8 月 19 日，《时间》节目的播音员宣读紧急委员会的文件 */}
       {/* 镜头从一台电视机不断推近，屏幕铺满画面时切到电文 */}
       <Sequence durationInFrames={c2 - 2}>
         <TVSet push={interpolate(f, [0, c2 - 6], [0, 1], clamp)}>
           <ArchiveClip src="video/tv_announcer.mp4" dur={c2} kb={{ scale: [1.0, 1.0] }} filter={archiveFilter(0.8, 1.0, 1.1, 0.05)} />
         </TVSet>
-        <Caption text="8月19日，苏联中央电视台" delay={4} />
+        <Caption text="8月19日，苏联中央电视台《时间》节目" delay={4} />
       </Sequence>
       {/* 电视里的《天鹅湖》 */}
       <Sequence from={tv - 6}>
