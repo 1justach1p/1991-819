@@ -2,7 +2,7 @@ import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import { Caption, KenBurns } from '../components/Media';
-import { DocTitle, Paper, RedLine, Typewriter } from '../components/Paper';
+import { DocTitle, focusP, Paper, Soft, Typewriter } from '../components/Paper';
 import { CRT, SwanLakeScreen } from '../components/CRT';
 import { C, FANG, MONO } from '../lib/style';
 import { chunkAt, hlAt, lineAt } from '../lib/timeline';
@@ -27,24 +27,32 @@ export const S3Dawn: React.FC = () => {
   const c2 = chunkAt('l05', 1);
   const gk = hlAt('l05', '国家紧急状态委员会');
   const tvIn = interpolate(f, [tv - 6, tv + 10], [0, 1], clamp);
+  const pA = focusP(f, c2 + 55); // 对焦到“戈尔巴乔夫因健康原因……”
+  const pB = focusP(f, gk - 12); // 焦点移到委员会声明
+  const pC = focusP(f, gk + 36); // 最后只留“成立国家紧急状态委员会，管理国家”
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       <Sequence durationInFrames={tv + 4}>
         <KenBurns src="photos/river_monday.jpg" dur={tv} kb={{ scale: [1.05, 1.2], x: [0, -2] }} filter="grayscale(0.75) brightness(0.62) contrast(1.15) hue-rotate(-10deg)" />
         <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(10,20,35,0.35), rgba(0,0,0,0.5))' }} />
-        <Caption text="8月19日清晨，莫斯科河与白宫" sub="Photo: Ole Husby, CC BY-SA 2.0" delay={10} />
+        <Caption text="8月19日清晨，莫斯科河与白宫" delay={10} />
         {/* 塔斯社电讯 */}
         <Paper x={100} y={225} w={850} inAt={l5} rotate={-1} from="left" dark>
-          <Typewriter text="ТАСС  1991.08.19  06:00" start={l5 + 8} cps={26} style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, color: C.redHot, letterSpacing: 2 }} />
-          <div style={{ height: 2, background: 'rgba(255,255,255,0.2)', margin: '18px 0 22px' }} />
-          <Typewriter text="【苏联副总统令】" start={l5 + 30} cps={16} style={{ fontFamily: FANG, fontSize: 30, lineHeight: 1.55, color: C.amber }} />
-          <div style={{ position: 'relative' }}>
+          <Soft p={pA}>
+            <Typewriter text="ТАСС  1991.08.19  06:00" start={l5 + 8} cps={26} style={{ fontFamily: MONO, fontWeight: 700, fontSize: 30, color: C.redHot, letterSpacing: 2 }} />
+            <div style={{ height: 2, background: 'rgba(255,255,255,0.2)', margin: '18px 0 22px' }} />
+            <Typewriter text="【苏联副总统令】" start={l5 + 30} cps={16} style={{ fontFamily: FANG, fontSize: 30, lineHeight: 1.55, color: C.amber }} />
+          </Soft>
+          <Soft p={pB}>
             <Typewriter text="戈尔巴乔夫因健康原因不能履行总统职务，" start={c2} cps={14} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
-            <RedLine w={610} start={c2 + 60} style={{ left: 0, top: 42 }} seed={5} color={C.redHot} />
-          </div>
-          <Typewriter text="由副总统亚纳耶夫代行总统职权。" start={c2 + 50} cps={14} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
-          <Typewriter text="【苏联领导人声明】" start={gk - 10} cps={16} style={{ fontFamily: FANG, fontSize: 30, lineHeight: 1.55, color: C.amber, marginTop: 10 }} />
-          <Typewriter text="在苏联部分地区实行为期6个月的紧急状态；" start={gk} cps={16} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
+          </Soft>
+          <Soft p={pA}>
+            <Typewriter text="由副总统亚纳耶夫代行总统职权。" start={c2 + 50} cps={14} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
+          </Soft>
+          <Soft p={pC}>
+            <Typewriter text="【苏联领导人声明】" start={gk - 10} cps={16} style={{ fontFamily: FANG, fontSize: 30, lineHeight: 1.55, color: C.amber, marginTop: 10 }} />
+            <Typewriter text="在苏联部分地区实行为期6个月的紧急状态；" start={gk} cps={16} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
+          </Soft>
           <Typewriter text="成立国家紧急状态委员会，管理国家。" start={gk + 40} cps={16} style={{ fontFamily: FANG, fontSize: 32, lineHeight: 1.55 }} />
         </Paper>
         {/* 紧急状态委员会八人 */}
@@ -71,7 +79,7 @@ export const S3Dawn: React.FC = () => {
             <SwanLakeScreen />
           </CRT>
           <div style={{ position: 'absolute', left: 0, right: 0, top: 150, height: 800, background: 'radial-gradient(ellipse at 50% 50%, rgba(120,150,200,0.12), transparent 60%)', mixBlendMode: 'screen' }} />
-          <Caption text="8月19日，苏联中央电视台（示意）" sub="ЦЕНТРАЛЬНОЕ ТЕЛЕВИДЕНИЕ СССР" delay={10} />
+          <Caption text="8月19日，苏联中央电视台（示意）" delay={10} />
         </AbsoluteFill>
       </Sequence>
       {/* 电台声明原声（公有领域），压在旁白下面 */}

@@ -2,7 +2,7 @@ import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, Easing, Img, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import { Caption, KenBurns } from '../components/Media';
-import { PersonCard, RedLine } from '../components/Paper';
+import { FocusImage, focusP, PersonCard } from '../components/Paper';
 import { archiveFilter, C, FANG, MONO, rnd, SANS, SERIF } from '../lib/style';
 import { hlAt, lineAt, sceneDur } from '../lib/timeline';
 
@@ -30,9 +30,16 @@ const Appeal: React.FC<{ at: number; mark: number }> = ({ at, mark }) => {
         background: '#d6c9a8',
       }}
     >
-      <Img src={staticFile('photos/doc_appeal.jpg')} style={{ width: '110%', marginLeft: '-3%', filter: 'sepia(0.35) contrast(1.15) brightness(0.95)' }} />
-      {/* 原文：«…мы имеем дело с правым, реакционным, антиконституционным переворотом.» */}
-      <RedLine w={600} start={mark - 2} style={{ left: 24, top: 232 }} thick={6} seed={9} />
+      {/* 对焦到原文这一行：«…мы имеем дело с правым, реакционным, антиконституционным переворотом.» */}
+      <FocusImage
+        src="photos/doc_appeal.jpg"
+        p={focusP(f, mark - 6)}
+        cx={40}
+        cy={34}
+        rx={48}
+        ry={6.5}
+        imgStyle={{ width: '110%', marginLeft: '-3%', filter: 'sepia(0.35) contrast(1.15) brightness(0.95)' }}
+      />
       {/* 批注：反宪法的政变 */}
       <div
         style={{
@@ -92,7 +99,7 @@ const Press: React.FC<{ at: number; name: number; dur: number }> = ({ at, name, 
   return (
     <AbsoluteFill style={{ background: '#000', overflow: 'hidden' }}>
       <div style={{ position: 'absolute', inset: 0, scale: String(zoom), transformOrigin: `${(X(1015) / 1920) * 100}% ${(Y(330) / 1080) * 100}%` }}>
-        <Img src={staticFile('photos/press_conference_19aug.jpg')} style={{ position: 'absolute', left: 0, top: -offY, width: 1920, height: PH * sx, filter: archiveFilter(0.45, 0.78, 1.12, 0.2) }} />
+        <Img src={staticFile('photos/press_conference_19aug.jpg')} style={{ position: 'absolute', left: 0, top: -offY, width: 1920, height: PH * sx, filter: 'saturate(0.8) sepia(0.1) brightness(0.84) contrast(1.22)' }} />
         {SEATS.map(([n, px]) => (
           <div
             key={n}
@@ -161,7 +168,7 @@ export const S5WhiteHouse: React.FC = () => {
     <AbsoluteFill style={{ background: '#000' }}>
       <Sequence durationInFrames={l9 - 2}>
         <KenBurns src="photos/kalinin_march.jpg" dur={l9} kb={{ scale: [1.06, 1.2], x: [-2, 2] }} filter={archiveFilter(0, 0.85, 1.2, 0.15)} />
-        <Caption text="8月19日，加里宁大街上走向白宫的人群" sub="Photo: Ivan Simochkin, CC BY-SA 3.0" delay={6} />
+        <Caption text="8月19日，加里宁大街上走向白宫的人群" delay={6} />
       </Sequence>
       <Sequence from={l9 - 2} durationInFrames={l10 - l9 + 2}>
         <YeltsinTank dur={l10 - l9} dim={appeal - l9 + 2} />

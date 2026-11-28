@@ -1,6 +1,6 @@
 import React from 'react';
-import { AbsoluteFill, Img, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { RedLine } from '../components/Paper';
+import { AbsoluteFill, interpolate, Sequence, useCurrentFrame } from 'remotion';
+import { FocusImage, focusP } from '../components/Paper';
 import { ArchiveClip, Caption } from '../components/Media';
 import { camAt, USSRMap } from '../components/USSRMap';
 import { archiveFilter, C, SERIF } from '../lib/style';
@@ -50,20 +50,17 @@ const FlagFootage: React.FC<{ dur: number }> = ({ dur }) => {
           width: 560,
           opacity: card,
           translate: `${(1 - card) * 30}px 0px`,
-          background: 'rgba(10,9,8,0.88)',
-          borderLeft: `6px solid ${C.redHot}`,
+          background: 'rgba(10,9,8,0.85)',
           padding: '16px 20px',
           color: C.white,
         }}
       >
         <div style={{ position: 'relative', width: 520, height: 101, overflow: 'hidden' }}>
-          <Img src={staticFile('photos/doc_flag_act_line.jpg')} style={{ width: 520, filter: 'sepia(0.3) contrast(1.1)' }} />
-          <RedLine w={160} start={34} dur={12} style={{ left: 168, top: 42 }} thick={5} seed={21} />
+          <FocusImage src="photos/doc_flag_act_line.jpg" p={focusP(f, 32)} cx={48} cy={42} rx={24} ry={36} imgStyle={{ width: 520, filter: 'sepia(0.3) contrast(1.1)' }} />
         </div>
         <div style={{ fontFamily: SERIF, fontSize: 24, lineHeight: 1.55, marginTop: 10 }}>
-          降旗记录书：<span style={{ color: C.redHot }}>19时35分</span>苏联国旗从克里姆林宫第1号楼降下，19时45分升起俄罗斯联邦国旗。
+          降旗记录书：19时35分苏联国旗从克里姆林宫第1号楼降下，19时45分升起俄罗斯联邦国旗。
         </div>
-        <div style={{ fontFamily: SERIF, fontSize: 16, marginTop: 6, color: 'rgba(236,235,230,0.5)' }}>官方文件（公有领域），刊于《历史学家》2021年第12期</div>
       </div>
       <Caption text="1991年12月25日，克里姆林宫" delay={6} top />
     </AbsoluteFill>

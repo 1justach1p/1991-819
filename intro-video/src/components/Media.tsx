@@ -1,7 +1,7 @@
 import React from 'react';
 import { Video } from '@remotion/media';
 import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame } from 'remotion';
-import { archiveFilter, C, MONO, SANS } from '../lib/style';
+import { archiveFilter, SANS } from '../lib/style';
 
 type KB = { scale: [number, number]; x?: [number, number]; y?: [number, number] };
 
@@ -33,7 +33,7 @@ export const KenBurns: React.FC<{
           translate: `${x[0] + (x[1] - x[0]) * p}% ${y[0] + (y[1] - y[0]) * p}%`,
         }}
       />
-      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 40%, rgba(0,0,0,0.6) 100%)' }} />
+      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, rgba(0,0,0,0.35) 100%)' }} />
     </AbsoluteFill>
   );
 };
@@ -67,35 +67,30 @@ export const ArchiveClip: React.FC<{
           translate: `${x[0] + (x[1] - x[0]) * p}% ${y[0] + (y[1] - y[0]) * p}%`,
         }}
       />
-      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 35%, rgba(0,0,0,0.7) 100%)' }} />
+      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, rgba(0,0,0,0.35) 100%)' }} />
     </AbsoluteFill>
   );
 };
 
-/** 画面左下（字幕上方）的小标签：日期、地点，下面一行是资料来源 */
-export const Caption: React.FC<{ text: string; sub?: string; delay?: number; top?: boolean }> = ({ text, sub, delay = 6, top = false }) => {
+/** 画面标注：一行简短的白字（时间、地点），左上或左下；素材来源统一写在 intro/CREDITS.md */
+export const Caption: React.FC<{ text: string; delay?: number; top?: boolean }> = ({ text, delay = 6, top = false }) => {
   const f = useCurrentFrame();
-  const o = interpolate(f, [delay, delay + 10], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const o = interpolate(f, [delay, delay + 8], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
     <div
       style={{
         position: 'absolute',
-        left: 96,
-        ...(top ? { top: 215 } : { bottom: 220 }),
-        opacity: o,
-        translate: `${(1 - o) * -16}px 0px`,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 4,
+        left: 92,
+        ...(top ? { top: 76 } : { bottom: 236 }),
+        opacity: o * 0.92,
+        fontFamily: SANS,
+        fontSize: 26,
+        letterSpacing: 2,
+        color: '#f3f2ee',
+        textShadow: '0 0 3px rgba(0,0,0,0.85), 0 1px 2px rgba(0,0,0,0.9)',
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-        <div style={{ width: 6, height: 34, background: C.red }} />
-        <div style={{ fontFamily: SANS, fontSize: 30, color: C.white, letterSpacing: 2, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>{text}</div>
-      </div>
-      {sub ? (
-        <div style={{ marginLeft: 20, fontFamily: MONO, fontSize: 20, color: 'rgba(236,235,230,0.65)', letterSpacing: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>{sub}</div>
-      ) : null}
+      {text}
     </div>
   );
 };

@@ -1,11 +1,11 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { FilmLook, TVStatic } from './components/FilmLook';
+import { TapeFilters, TapeLook, TVStatic } from './components/FilmLook';
 import { RoughenFilter } from './components/Paper';
 import { Subtitles } from './components/Subtitles';
-import { Timeline } from './components/Timeline';
 import { LINES, line, sceneDur, sceneFrom, sec, SCENES, speakingAt, TOTAL_FRAMES } from './lib/timeline';
+import { rnd } from './lib/style';
 import { S1Background } from './scenes/S1Background';
 import { S2Foros } from './scenes/S2Foros';
 import { S3Dawn } from './scenes/S3Dawn';
@@ -30,16 +30,21 @@ const SCENE_COMPONENTS: Record<string, React.FC> = {
   return: S9Return,
 };
 
-/** 场景切换处的雪花屏/信号干扰。切点正好落在旁白停顿的中间 */
-const Glitches: React.FC = () => {
-  const f = useCurrentFrame();
+/** 段落切换处：录像带横向撕裂几帧 + 一瞬间的信号丢失；段落中间偶尔有一两帧跟踪错误 */
+const CUTS = SCENES.slice(1)
+  .filter((sc) => sc.id !== 'return') // 结尾自己有倒带效果
+  .map((sc) => sec(sc.from));
+const tearAt = (f: number) => {
+  let t = 0;
+  for (const b of CUTS) t = Math.max(t, interpolate(f, [b - 4, b - 1, b + 1, b + 4], [0, 1, 1, 0], clamp));
+  const near = CUTS.some((b) => Math.abs(f - b) < 30);
+  const blip = !near && f > 90 && rnd(Math.floor(f / 2) * 1.37 + 5) > 0.985 ? 0.25 : 0;
+  return Math.max(t, blip);
+};
+const staticAt = (f: number) => {
   let s = 0;
-  for (const sc of SCENES.slice(1)) {
-    if (sc.id === 'return') continue; // 结尾自己有倒带效果
-    const b = sec(sc.from);
-    s = Math.max(s, interpolate(f, [b - 5, b - 1, b + 2, b + 7], [0, 0.85, 0.55, 0], clamp));
-  }
-  return <TVStatic strength={s} />;
+  for (const b of CUTS) s = Math.max(s, interpolate(f, [b - 2, b, b + 2], [0, 0.55, 0], clamp));
+  return s;
 };
 
 /** 音乐在旁白时压低（平滑） */
@@ -50,6 +55,8 @@ const ducked = (abs: number, base: number, low: number) => {
 };
 
 export const Intro: React.FC = () => {
+  const f = useCurrentFrame();
+  const tear = tearAt(f);
   const swanTv = sceneFrom('dawn') + (sec(line('l06').start) - sceneFrom('dawn')) - 6;
   const tanks = sceneFrom('tanks');
   const swanOut = sec(line('l09').start);
@@ -58,17 +65,19 @@ export const Intro: React.FC = () => {
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       <RoughenFilter />
-      {SCENES.map((s) => {
-        const Comp = SCENE_COMPONENTS[s.id];
-        return (
-          <Sequence key={s.id} name={s.id} from={sceneFrom(s.id)} durationInFrames={sceneDur(s.id)}>
-            <Comp />
-          </Sequence>
-        );
-      })}
-      <Glitches />
-      <FilmLook />
-      <Timeline />
+      <TapeFilters tear={Math.round(tear * 260)} seed={f % 97} />
+      <AbsoluteFill style={{ filter: `${tear > 0.01 ? 'url(#tear) ' : ''}url(#vhs) saturate(0.9) contrast(0.95)` }}>
+        {SCENES.map((s) => {
+          const Comp = SCENE_COMPONENTS[s.id];
+          return (
+            <Sequence key={s.id} name={s.id} from={sceneFrom(s.id)} durationInFrames={sceneDur(s.id)}>
+              <Comp />
+            </Sequence>
+          );
+        })}
+        <TVStatic strength={staticAt(f)} />
+        <TapeLook />
+      </AbsoluteFill>
       <Subtitles />
 
       {/* ---------- 声音 ---------- */}

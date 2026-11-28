@@ -1,6 +1,6 @@
 import React from 'react';
 import { Easing, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { C, FANG, MONO, rnd, SANS, SERIF } from '../lib/style';
+import { C, FANG, MONO, rnd, SERIF } from '../lib/style';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
@@ -87,38 +87,36 @@ export const Paper: React.FC<{
   );
 };
 
-/** 红笔划线：start 帧开始画，dur 帧画完。wobble 让线条像手写 */
-export const RedLine: React.FC<{ w: number; start: number; dur?: number; color?: string; thick?: number; style?: React.CSSProperties; seed?: number }> = ({
-  w,
-  start,
-  dur = 12,
-  color = C.red,
-  thick = 6,
-  style,
-  seed = 1,
-}) => {
-  const f = useCurrentFrame();
-  const p = interpolate(f, [start, start + dur], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
-  const pts = Array.from({ length: 9 }, (_, i) => `${(i / 8) * w},${10 + (rnd(seed * 10 + i) - 0.5) * 5}`).join(' L ');
-  const len = w * 1.05;
-  return (
-    <svg width={w} height={20} style={{ position: 'absolute', overflow: 'visible', ...style }}>
-      <path d={`M ${pts}`} fill="none" stroke={color} strokeWidth={thick} strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - p)} opacity={0.88} />
-    </svg>
-  );
+/** 对焦的程度：at 帧起在 len 帧内从 0（全清晰）变到 1（重点以外全部虚化） */
+export const focusP = (f: number, at: number, len = 12) => interpolate(f, [at, at + len], [0, 1], { ...clamp, easing: Easing.inOut(Easing.quad) });
+
+/** 不是重点的文字：随 p 虚化、变暗（p 由 focusP 算出） */
+export const Soft: React.FC<{ p: number; children: React.ReactNode; inline?: boolean; style?: React.CSSProperties }> = ({ p, children, inline, style }) => {
+  const st: React.CSSProperties = { filter: p > 0.002 ? `blur(${(p * 3.4).toFixed(2)}px)` : undefined, opacity: 1 - 0.55 * p, ...style };
+  return inline ? <span style={{ display: 'inline-block', ...st }}>{children}</span> : <div style={st}>{children}</div>;
 };
 
-/** 红笔圈画（椭圆） */
-export const RedCircle: React.FC<{ w: number; h: number; start: number; dur?: number; style?: React.CSSProperties }> = ({ w, h, start, dur = 16, style }) => {
-  const f = useCurrentFrame();
-  const p = interpolate(f, [start, start + dur], [0, 1], { ...clamp, easing: Easing.out(Easing.cubic) });
-  const rx = w / 2, ry = h / 2;
-  const d = `M ${w * 0.92} ${ry * 0.55} C ${w * 1.05} ${h * 0.95}, ${w * 0.1} ${h * 1.12}, ${w * 0.02} ${ry} C ${-w * 0.05} ${-h * 0.1}, ${w * 0.9} ${-h * 0.2}, ${w * 1.02} ${ry * 1.1}`;
-  const len = Math.PI * (rx + ry) * 1.25;
+/** 扫描件对焦：整张虚化变暗，只在椭圆 (cx, cy, rx, ry，均为容器的百分比) 内保持清晰，边缘柔和过渡 */
+export const FocusImage: React.FC<{ src: string; p: number; cx: number; cy: number; rx: number; ry: number; imgStyle?: React.CSSProperties }> = ({
+  src,
+  p,
+  cx,
+  cy,
+  rx,
+  ry,
+  imgStyle,
+}) => {
+  const mask = `radial-gradient(ellipse ${rx}% ${ry}% at ${cx}% ${cy}%, #000 55%, transparent 100%)`;
+  const base = imgStyle?.filter ?? '';
   return (
-    <svg width={w} height={h} style={{ position: 'absolute', overflow: 'visible', ...style }}>
-      <path d={d} fill="none" stroke={C.red} strokeWidth={5} strokeLinecap="round" strokeDasharray={len} strokeDashoffset={len * (1 - p)} opacity={0.85} />
-    </svg>
+    <div style={{ position: 'absolute', inset: 0 }}>
+      <Img src={staticFile(src)} style={{ ...imgStyle, filter: `${base} blur(${(p * 3.4).toFixed(2)}px) brightness(${(1 - 0.4 * p).toFixed(3)})` }} />
+      {p > 0.002 ? (
+        <div style={{ position: 'absolute', inset: 0, WebkitMaskImage: mask, maskImage: mask, opacity: p }}>
+          <Img src={staticFile(src)} style={imgStyle} />
+        </div>
+      ) : null}
+    </div>
   );
 };
 
@@ -176,9 +174,9 @@ export const RoughenFilter: React.FC = () => (
   </svg>
 );
 
-/** 人物/阵营卡片 */
+/** 人物：一张冲印出来的照片，白边下方打字标注姓名与身份 */
 export const PersonCard: React.FC<{
-  photo?: string;
+  photo: string;
   name: string;
   ru: string;
   role: string;
@@ -189,12 +187,13 @@ export const PersonCard: React.FC<{
   tremble?: number; // 从哪一帧开始颤抖
   photoPos?: string;
   photoNote?: string; // 照片说明，例如拍摄时间
-}> = ({ photo, name, ru, role, inAt, x, y, w = 520, tremble, photoPos = 'center', photoNote }) => {
+  tilt?: number;
+}> = ({ photo, name, ru, role, inAt, x, y, w = 520, tremble, photoPos = 'center', photoNote, tilt = -1.4 }) => {
   const f = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const p = spring({ frame: f - inAt, fps, config: { damping: 200 }, durationInFrames: 20 });
+  const p = spring({ frame: f - inAt, fps, config: { damping: 200 }, durationInFrames: 18 });
   const shake = tremble !== undefined && f > tremble ? { dx: (rnd(f * 3.3) - 0.5) * 5, dy: (rnd(f * 5.1) - 0.5) * 4 } : { dx: 0, dy: 0 };
-  const ph = Math.round(w * 0.72);
+  const ph = Math.round(w * 0.78);
   return (
     <div
       style={{
@@ -203,34 +202,22 @@ export const PersonCard: React.FC<{
         top: y,
         width: w,
         opacity: p,
-        translate: `${(1 - p) * -60 + shake.dx}px ${shake.dy}px`,
-        background: '#141414',
-        border: '1px solid rgba(255,255,255,0.12)',
-        boxShadow: '0 30px 70px rgba(0,0,0,0.7)',
+        translate: `${shake.dx}px ${(1 - p) * 40 + shake.dy}px`,
+        rotate: `${tilt}deg`,
+        background: '#e6e1d4',
+        padding: '14px 14px 0',
+        boxSizing: 'border-box',
+        boxShadow: '0 24px 60px rgba(0,0,0,0.6)',
       }}
     >
-      <div style={{ height: ph, overflow: 'hidden', position: 'relative', background: '#222' }}>
-        {photo ? (
-          <Img src={staticFile(photo)} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: photoPos, filter: 'grayscale(1) contrast(1.15) brightness(0.9)' }} />
-        ) : (
-          <svg viewBox="0 0 100 72" style={{ width: '100%', height: '100%' }}>
-            <rect width="100" height="72" fill="#1c1c1c" />
-            <circle cx="50" cy="30" r="14" fill="#2c2c2c" />
-            <path d="M22 72 C24 50, 76 50, 78 72 Z" fill="#2c2c2c" />
-            <text x="50" y="66" fontSize="5" fill="#555" textAnchor="middle" fontFamily="Courier New">НЕТ ФОТО</text>
-          </svg>
-        )}
-        <div style={{ position: 'absolute', left: 0, top: 0, background: C.red, color: '#fff', fontFamily: MONO, fontSize: 18, padding: '4px 12px', letterSpacing: 2 }}>
-          ДОСЬЕ
-        </div>
-        {photoNote ? (
-          <div style={{ position: 'absolute', right: 0, bottom: 0, background: 'rgba(0,0,0,0.7)', color: 'rgba(236,235,230,0.8)', fontFamily: SANS, fontSize: 18, padding: '4px 10px' }}>{photoNote}</div>
-        ) : null}
+      <div style={{ height: ph, overflow: 'hidden', background: '#222' }}>
+        <Img src={staticFile(photo)} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: photoPos, filter: 'grayscale(1) contrast(1.1)' }} />
       </div>
-      <div style={{ padding: '18px 24px 22px', borderTop: `4px solid ${C.red}` }}>
-        <div style={{ fontFamily: SERIF, fontSize: 50, color: C.white, letterSpacing: 4 }}>{name}</div>
-        <div style={{ fontFamily: MONO, fontSize: 22, color: 'rgba(236,235,230,0.6)', marginTop: 4, letterSpacing: 1 }}>{ru}</div>
-        <div style={{ fontFamily: SANS, fontSize: 26, color: C.amber, marginTop: 10 }}>{role}</div>
+      <div style={{ padding: '12px 6px 16px', color: '#1d1c1a' }}>
+        <div style={{ fontFamily: SERIF, fontSize: Math.round(w * 0.09), letterSpacing: 4 }}>{name}</div>
+        <div style={{ fontFamily: MONO, fontSize: 19, color: '#5a5650', marginTop: 2, letterSpacing: 1 }}>{ru}</div>
+        <div style={{ fontFamily: FANG, fontSize: 24, color: '#34312c', marginTop: 6 }}>{role}</div>
+        {photoNote ? <div style={{ fontFamily: FANG, fontSize: 18, color: '#6a655c', marginTop: 4 }}>{photoNote}</div> : null}
       </div>
     </div>
   );

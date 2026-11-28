@@ -35,44 +35,72 @@ export const NoiseCanvas: React.FC<{
   return <canvas ref={ref} width={w} height={h} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', ...style }} />;
 };
 
-/** 全片的胶片质感：颗粒、暗角、闪烁、划痕、灰尘、扫描线 */
-export const FilmLook: React.FC<{ grain?: number }> = ({ grain = 0.09 }) => {
+/** 电视节目翻录到录像带的质感（叠在画面上，字幕不受影响）：
+ *  抬起的黑位偏青、亮部偏暖，彩色噪点，隔行扫描线，偶尔滚过的跟踪噪条，画面最底部的磁头切换噪声，轻微暗角 */
+export const TapeLook: React.FC = () => {
   const f = useCurrentFrame();
-  const flicker = 0.035 + rnd(f * 3.1) * 0.05;
-  const scratches = [0, 1].map((k) => {
-    const on = rnd(Math.floor(f / 3) * 7 + k * 31) > 0.72;
-    return on ? { x: rnd(Math.floor(f / 3) * 13 + k) * 100, o: 0.12 + rnd(f + k) * 0.18 } : null;
-  });
-  const dust = Array.from({ length: 5 }, (_, k) => ({
-    x: rnd(f * 1.7 + k * 11) * 100,
-    y: rnd(f * 2.3 + k * 17) * 100,
-    r: 1 + rnd(f + k * 5) * 3,
-    on: rnd(f * 0.9 + k * 23) > 0.8,
-  }));
+  const seg = Math.floor(f / 50);
+  const band = rnd(seg * 3.7 + 1) > 0.72; // 约四分之一的时间段有一条跟踪噪条滚过
+  const bandY = ((f % 50) / 50) * 115 - 8;
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
-      <NoiseCanvas seed={f + 1} contrast={1.4} style={{ opacity: grain, mixBlendMode: 'overlay', imageRendering: 'pixelated' }} />
-      <AbsoluteFill style={{ background: '#000', opacity: flicker }} />
-      {scratches.map((s, i) =>
-        s ? (
-          <div key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: `${s.x}%`, width: 2, background: 'rgba(230,225,210,1)', opacity: s.o }} />
-        ) : null,
-      )}
-      {dust.map((d, i) =>
-        d.on ? (
-          <div key={i} style={{ position: 'absolute', left: `${d.x}%`, top: `${d.y}%`, width: d.r, height: d.r * 1.6, borderRadius: '50%', background: 'rgba(15,15,15,0.7)' }} />
-        ) : null,
-      )}
+      <AbsoluteFill style={{ background: 'rgb(12,22,25)', mixBlendMode: 'lighten', opacity: 0.6 }} />
+      <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(255,150,100,0.10), rgba(90,170,200,0.08))', mixBlendMode: 'soft-light' }} />
+      <NoiseCanvas seed={f + 1} w={640} h={360} contrast={1.3} mono={false} style={{ opacity: 0.045, mixBlendMode: 'screen' }} />
+      <NoiseCanvas seed={f * 3 + 2} w={480} h={270} contrast={1.4} style={{ opacity: 0.07, mixBlendMode: 'overlay' }} />
       <AbsoluteFill
         style={{
-          backgroundImage: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.13) 0px, rgba(0,0,0,0.13) 1px, transparent 1px, transparent 3px)',
-          opacity: 0.5,
+          backgroundImage: 'repeating-linear-gradient(90deg, #ff5040 0px, #ff5040 1px, #50ff60 1px, #50ff60 2px, #4060ff 2px, #4060ff 3px)',
+          mixBlendMode: 'multiply',
+          opacity: 0.16,
         }}
       />
-      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 85%, rgba(0,0,0,0.85) 100%)' }} />
+      <AbsoluteFill
+        style={{
+          backgroundImage: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 1px, transparent 1px, transparent 3px)',
+          opacity: 0.35,
+        }}
+      />
+      {band ? (
+        <div style={{ position: 'absolute', left: 0, right: 0, top: `${bandY}%`, height: '3%', overflow: 'hidden', opacity: 0.4, mixBlendMode: 'screen' }}>
+          <NoiseCanvas seed={f * 5 + 9} w={480} h={10} contrast={2.2} style={{ filter: 'blur(0.6px)' }} />
+        </div>
+      ) : null}
+      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 14, overflow: 'hidden', opacity: 0.55 }}>
+        <NoiseCanvas seed={f * 7 + 5} w={320} h={4} contrast={1.8} mono={false} />
+      </div>
+      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(0,0,0,0.38) 100%)' }} />
     </AbsoluteFill>
   );
 };
+
+/** 录像带的色彩溢出（红、蓝通道错开并横向晕开，绿通道保持清晰）与横向撕裂。
+ *  #vhs 一直加在画面上；#tear 只在切换处和偶发的跟踪错误时加，tear 为最大横移像素 */
+export const TapeFilters: React.FC<{ tear: number; seed: number }> = ({ tear, seed }) => (
+  <svg width={0} height={0} style={{ position: 'absolute' }}>
+    <defs>
+      <filter id="vhs" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
+        <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r" />
+        <feOffset in="r" dx={3} result="r1" />
+        <feGaussianBlur in="r1" stdDeviation="2.4 0" result="r2" />
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g" />
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b" />
+        <feOffset in="b" dx={-2} result="b1" />
+        <feGaussianBlur in="b1" stdDeviation="2.4 0" result="b2" />
+        <feBlend in="r2" in2="g" mode="screen" result="rg" />
+        <feBlend in="rg" in2="b2" mode="screen" />
+      </filter>
+      <filter id="tear" x="-10%" y="0" width="120%" height="100%" colorInterpolationFilters="sRGB">
+        <feTurbulence type="fractalNoise" baseFrequency="0.0006 0.045" numOctaves={1} seed={seed} result="n" />
+        <feComponentTransfer in="n" result="m">
+          <feFuncR type="discrete" tableValues="0 0.5 0.5 0.5 0.5 1" />
+          <feFuncG type="linear" slope={0} intercept={0.5} />
+        </feComponentTransfer>
+        <feDisplacementMap in="SourceGraphic" in2="m" scale={tear} xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </defs>
+  </svg>
+);
 
 /** 老电视雪花屏 + 信号干扰（转场用）。strength 0..1 */
 export const TVStatic: React.FC<{ strength: number; seed?: number }> = ({ strength, seed = 0 }) => {

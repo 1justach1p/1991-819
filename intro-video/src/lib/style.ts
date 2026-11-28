@@ -27,9 +27,9 @@ export const C = {
   white: '#ecebe6',
 };
 
-/** 老照片/档案影像的调色：去饱和、压暗、略带暖调 */
+/** 档案影像的调色：保留原有颜色（只略降饱和），亮度按参数略作压低；录像带的偏色与噪点由 TapeLook 统一加 */
 export const archiveFilter = (sat = 0.25, bright = 0.85, contrast = 1.15, sepia = 0.25) =>
-  `grayscale(${1 - sat}) sepia(${sepia}) brightness(${bright}) contrast(${contrast})`;
+  `saturate(${(0.72 + sat * 0.5).toFixed(2)}) sepia(${(sepia * 0.4).toFixed(2)}) brightness(${(0.7 + bright * 0.34).toFixed(3)}) contrast(${contrast})`;
 
 /** 简单的确定性伪随机（帧号 → [0,1)） */
 export const rnd = (seed: number) => {
