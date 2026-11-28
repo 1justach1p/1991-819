@@ -19,7 +19,6 @@ img "$DL/photos/1991_coup_attempt1.jpg"                                   redsqu
 img "$DL/photos/1991_coup_attempt4.jpg"                                   bridge_t80
 img "$DL/photos/August_1991_Kalininski_prospect.jpg"                      kalinin_march
 img "$DL/photos/August_1991_Manezhnaya_Square.jpg"                        manezhnaya
-img "$DL/photos/August_1991_coup___awaiting_the_counterattack_outs.jpg"   wh_crowd
 img "$DL/photos/Boris_Yeltsin_22_August_1991_1.jpg"                       yeltsin_flag
 img "$DL/photos/Boris_Yeltsin_waves.jpg"                                  yeltsin_waves
 img "$DL/photos/Moscow_River_and_the_Russian_parliament__800038597.jpg"   river_monday

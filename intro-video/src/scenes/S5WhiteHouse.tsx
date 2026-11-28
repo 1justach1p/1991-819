@@ -56,6 +56,18 @@ const Appeal: React.FC<{ at: number; mark: number }> = ({ at, mark }) => {
   );
 };
 
+/** 8 月 19 日中午，叶利钦在白宫前的坦克上宣读《告俄罗斯公民书》（项目作者提供的照片）。
+ *  镜头推向叶利钦；文件滑入时压暗，衬托文字 */
+const YeltsinTank: React.FC<{ dur: number; dim: number }> = ({ dur, dim }) => {
+  const f = useCurrentFrame();
+  return (
+    <AbsoluteFill>
+      <KenBurns src="photos/yeltsin_tank_19aug.jpg" dur={dur} kb={{ scale: [1.03, 1.16] }} origin="40% 30%" filter={archiveFilter(0.35, 0.9, 1.12, 0.2)} />
+      <AbsoluteFill style={{ background: '#000', opacity: interpolate(f, [dim, dim + 18], [0, 0.42], clamp) }} />
+    </AbsoluteFill>
+  );
+};
+
 /** 记者会：8 月 19 日 17 时外交部新闻中心的照片（项目作者提供），镜头推向亚纳耶夫；闪光灯 + 颤抖的人物卡 */
 // 主席台座次（左起）见 tools/factcheck_19aug.md：季贾科夫、斯塔罗杜布采夫、普戈、亚纳耶夫、巴克拉诺夫（塔斯社照片图注）
 const SEATS: [string, number][] = [
@@ -152,8 +164,8 @@ export const S5WhiteHouse: React.FC = () => {
         <Caption text="8月19日，加里宁大街上走向白宫的人群" sub="Photo: Ivan Simochkin, CC BY-SA 3.0" delay={6} />
       </Sequence>
       <Sequence from={l9 - 2} durationInFrames={l10 - l9 + 2}>
-        <KenBurns src="photos/wh_crowd.jpg" dur={l10 - l9} kb={{ scale: [1.05, 1.15] }} filter={archiveFilter(0.2, 0.45, 1.1, 0.25)} />
-        <Caption text="1991年8月，白宫前" sub="Photo: David Broad, CC BY 3.0" delay={4} top />
+        <YeltsinTank dur={l10 - l9} dim={appeal - l9 + 2} />
+        <Caption text="1991年8月19日，白宫前，叶利钦站上坦克" delay={4} top />
         <Sequence from={yel - l9 + 2} layout="none">
           <PersonCard photo="photos/yeltsin_waves.jpg" name="叶利钦" ru="Б. Н. ЕЛЬЦИН" role="俄罗斯联邦总统，6月刚刚当选" inAt={0} x={110} y={290} w={450} photoPos="35% 30%" />
         </Sequence>

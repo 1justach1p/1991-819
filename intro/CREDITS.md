@@ -11,7 +11,6 @@
 | 红场以南、大莫斯科河桥桥头的坦克 | [1991 coup attempt1.jpg](https://commons.wikimedia.org/wiki/File:1991_coup_attempt1.jpg) | Almog | Public domain |
 | 经互会大楼前的坦克 | [T-72 tank in Moscow, August 1991 (cropped).jpg](https://commons.wikimedia.org/wiki/File:T-72_tank_in_Moscow,_August_1991_(cropped).jpg) | Ivan Simochkin | CC BY-SA 3.0 |
 | 加里宁大街上走向白宫的人群 | [August 1991 Kalininski prospect.jpg](https://commons.wikimedia.org/wiki/File:August_1991_Kalininski_prospect.jpg) | Ivan Simochkin | CC BY-SA 3.0 |
-| 白宫前 | [August 1991 coup - awaiting the counterattack outside the White House Moscow - panoramio.jpg](https://commons.wikimedia.org/wiki/File:August_1991_coup_-_awaiting_the_counterattack_outside_the_White_House_Moscow_-_panoramio.jpg) | David Broad | CC BY 3.0 |
 | 叶利钦（人物卡） | [Boris Yeltsin waves.jpg](https://commons.wikimedia.org/wiki/File:Boris_Yeltsin_waves.jpg) | Пресс-служба Президента России | CC BY 4.0 |
 | 《告俄罗斯公民书》（《民主俄罗斯》报8月20日号外刊载） | [Democratic Russia. Special edition. 20.08.1991. img 05.jpg](https://commons.wikimedia.org/wiki/File:Democratic_Russia._Special_edition._20.08.1991._img_05.jpg) | Scanning Dmitry Makeev, scan date - 2018 year. | Public domain |
 | 8月20日白宫附近的街垒 | [Barricades (8000382234).jpg](https://commons.wikimedia.org/wiki/File:Barricades_(8000382234).jpg) | Ole Husby from Melhus, Norway | CC BY-SA 2.0 |
@@ -20,6 +19,7 @@
 | 8月21日上午街头的坦克车队 | [Withdrawal (8000379368).jpg](https://commons.wikimedia.org/wiki/File:Withdrawal_(8000379368).jpg) | Ole Husby from Melhus, Norway | CC BY-SA 2.0 |
 | 1991年7月31日克里姆林宫弗拉基米尔大厅（戈尔巴乔夫讲话） | [MT2154 - Trip to Moscow and Kiev, Signing Ceremony 07311991.webm](https://commons.wikimedia.org/wiki/File:MT2154_-_Trip_to_Moscow_and_Kiev,_Signing_Ceremony_07311991.webm) | TheBush41Library | Public domain |
 | 1991年7月29日莫斯科机场夜景 | [MT2143 - Trip to Moscow and Kiev, Departure from Andrews, Arrival in Moscow - 29 July 1991.webm](https://commons.wikimedia.org/wiki/File:MT2143_-_Trip_to_Moscow_and_Kiev,_Departure_from_Andrews,_Arrival_in_Moscow_-_29_July_1991.webm) | TheBush41Library | Public domain |
+| 1991年8月19日，叶利钦在白宫前的坦克上宣读《告俄罗斯公民书》 | yeltsin_tank_19aug.jpg | 项目作者提供 | — |
 | 记者会一段：1991年8月19日紧急委员会记者会全景（主席台左起：季贾科夫、斯塔罗杜布采夫、普戈、亚纳耶夫、巴克拉诺夫） | press_conference_19aug.jpg | 项目作者提供 | — |
 | 记者会一段：同场近景（左普戈，右亚纳耶夫），亚纳耶夫人物卡头像 | press_closeup_19aug.jpg | 项目作者提供 | — |
 | 12月25日克里姆林宫降旗录像 | flag_lowering_1991.mp4（截取26.5—36秒，去掉原声） | 项目作者提供 | — |
@@ -30,4 +30,4 @@
 使用了 CC BY-SA 授权的照片，因此本影片作为改编作品，按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供。
 照片均做了调色、裁切与推拉镜头处理。
 
-<sub>注：标为“项目作者提供”的三项素材，授权信息待补充。</sub>
+<sub>注：标为“项目作者提供”的四项素材，授权信息待补充。</sub>
