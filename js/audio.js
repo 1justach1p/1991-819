@@ -71,6 +71,9 @@
   // 背景音乐关掉后恢复浏览器默认：音效跟随静音开关，也能和其他 App 的音乐一起放。
   var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var tag = null;
+  // 播放序章影片时为 true：不碰无声 <audio>。旧 iPhone 上同一时间只让一个媒体元素播放，
+  // 播放中点一下屏幕如果又启动了无声音频，可能把影片顶掉暂停。
+  var hold = false;
   function silentWav() {
     var n = 4000, buf = new ArrayBuffer(44 + n), v = new DataView(buf);
     function str(o, s) { for (var i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); }
@@ -95,7 +98,7 @@
       return;
     }
     if (!IOS) return;
-    if (Snd.musicOn && !document.hidden) {
+    if (Snd.musicOn && !document.hidden && !hold) {
       if (!tag) {
         tag = document.createElement('audio');
         tag.src = silentWav(); tag.loop = true; tag.preload = 'auto';
@@ -488,7 +491,7 @@
     if (!BUILDERS[name]) return;
     want = name;
     if (!ready()) return;
-    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+    if (ctx.state !== 'running') { try { quiet(ctx.resume()); } catch (e) {} }   // 包括 iOS 的 'interrupted'
     if (cur && cur.name === name) return;
     startTrack(name);
   };
@@ -522,6 +525,13 @@
       for (var q = 0; q < d.length; q++) { var v = Math.abs(d[q]); if (v > pk) pk = v; ss += d[q] * d[q]; }
       return { peak: +pk.toFixed(3), rms: +Math.sqrt(ss / d.length).toFixed(3), notes: count, loop: +(def.segs[0].len * spb).toFixed(1) };
     });
+  };
+
+  // 序章影片开始/结束时调用（见 game.js 的 playFilm / endFilm）
+  Snd.hold = function (on) {
+    hold = !!on;
+    if (hold) { if (tag && !tag.paused) tag.pause(); }
+    else setSession();
   };
 
   Snd.stopMusic = function () {

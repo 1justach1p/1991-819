@@ -5,7 +5,7 @@ const D = window.D, C = window.C;
 const NOOP = () => {};
 const ART_STUB = { mount: NOOP, unmount: NOOP, face: NOOP, map: NOOP };
 const A = () => window.Art || ART_STUB;
-const Snd = window.Snd || { on: false, toggle() { return false; }, unlock: NOOP, click: NOOP, hover: NOOP, select: NOOP, tick: NOOP, page: NOOP, good: NOOP, bad: NOOP, endTurn: NOOP, alarm: NOOP, music: NOOP, stopMusic: NOOP };
+const Snd = window.Snd || { musicOn: false, sfxOn: false, toggleMusic() { return false; }, toggleSfx() { return false; }, hold: NOOP, unlock: NOOP, click: NOOP, hover: NOOP, select: NOOP, tick: NOOP, page: NOOP, good: NOOP, bad: NOOP, endTurn: NOOP, alarm: NOOP, music: NOOP, stopMusic: NOOP };
 
 const $ = id => document.getElementById(id);
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
@@ -119,6 +119,7 @@ function showFilm() {
 function playFilm() {
   const v = $('film');
   Snd.stopMusic();
+  Snd.hold(true);
   $('film-gate').classList.add('hidden');
   $('film-skip').classList.remove('hidden');
   try { v.currentTime = 0; } catch (e) {}
@@ -128,6 +129,7 @@ function playFilm() {
 function endFilm(seen) {
   if (screen !== 's-film') return;
   try { $('film').pause(); } catch (e) {}
+  Snd.hold(false);
   if (seen !== false) try { localStorage.setItem('819_film', '1'); } catch (e) {}
   showTitle();
 }

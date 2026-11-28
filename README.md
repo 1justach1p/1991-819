@@ -2,7 +2,7 @@
 
 回合制像素策略游戏。1991年8月19日—21日，莫斯科：你可以领导白宫的保卫者，也可以扮演“国家紧急状态委员会”。
 
-**在线游玩：https://1justach1p.github.io/1991-819/** （电脑、手机均可）
+**在线游玩：https://1991-819.pages.dev/** ，备用地址 https://1justach1p.github.io/1991-819/ （电脑、手机均可；两个地址的存档不互通）
 
 ## 运行
 
@@ -22,6 +22,7 @@ python -m http.server 8820
 
 - GitHub Pages：直接发布仓库根目录。
 - Cloudflare Pages（连接本仓库的 Git 集成）：框架预设“无”，构建命令 `sh tools/cf_build.sh`，构建输出目录 `site`。脚本只复制游戏用到的 `index.html`、`css/`、`js/`、`fonts/`、`intro/`，并检查有没有超过 25 MiB 的文件（Cloudflare Pages 单个文件的上限）。
+- Cloudflare Pages 的静态文件不支持分段请求（Range），而 iPhone/iPad 的 Safari 播放视频必须要。`functions/intro/[[path]].js` 是一个 Pages Function，只处理 `/intro/` 下的文件，按 Range 返回 206。
 
 ## 序章影片
 
