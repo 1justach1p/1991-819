@@ -1,7 +1,7 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, Sequence, staticFile } from 'remotion';
-import { Caption, KenBurns } from '../components/Media';
+import { ArchiveClip, Caption } from '../components/Media';
 import { archiveFilter } from '../lib/style';
 import { hlAt, lineAt, sceneDur } from '../lib/timeline';
 
@@ -12,12 +12,13 @@ export const S4Tanks: React.FC = () => {
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       <Sequence durationInFrames={cut}>
-        <KenBurns src="photos/redsquare_t80.jpg" dur={cut} kb={{ scale: [1.0, 1.14], x: [1, -1] }} origin="50% 85%" filter={archiveFilter(0.35, 0.8, 1.2, 0.2)} />
-        <Caption text="1991年8月，红场以南的大莫斯科河桥桥头" delay={4} />
+        {/* 苏联电视《时间》节目 8 月 20 日的报道：坦克纵队穿过人群（放大一点，裁掉角上的台标） */}
+        <ArchiveClip src="video/sm_tank_column.mp4" dur={cut} kb={{ scale: [1.12, 1.2] }} filter={archiveFilter(0.7, 0.95, 1.1, 0.1)} />
+        <Caption text="8月20日，莫斯科" delay={4} />
       </Sequence>
       <Sequence from={cut}>
-        <KenBurns src="photos/t72_flowers.jpg" dur={dur - cut} kb={{ scale: [1.08, 1.24], y: [0, -3] }} filter={archiveFilter(0.2, 0.82, 1.25, 0.2)} />
-        <Caption text="8月19日，经互会大楼前的坦克" delay={2} />
+        <ArchiveClip src="video/sm_manege_btr.mp4" dur={dur - cut} kb={{ scale: [1.06, 1.14] }} filter={archiveFilter(0.7, 0.95, 1.1, 0.1)} />
+        <Caption text="马涅日广场，克里姆林宫塔楼前的装甲车" delay={2} />
       </Sequence>
       <Sequence from={Math.max(0, l7 - 14)} durationInFrames={80}>
         <Audio src={staticFile('sfx/boom.wav')} volume={0.85} />

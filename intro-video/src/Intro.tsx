@@ -2,10 +2,8 @@ import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import { TapeFilters, TapeLook, TVStatic } from './components/FilmLook';
-import { RoughenFilter } from './components/Paper';
 import { Subtitles } from './components/Subtitles';
 import { LINES, line, sceneDur, sceneFrom, sec, SCENES, speakingAt, TOTAL_FRAMES } from './lib/timeline';
-import { rnd } from './lib/style';
 import { S1Background } from './scenes/S1Background';
 import { S2Foros } from './scenes/S2Foros';
 import { S3Dawn } from './scenes/S3Dawn';
@@ -30,16 +28,14 @@ const SCENE_COMPONENTS: Record<string, React.FC> = {
   return: S9Return,
 };
 
-/** 段落切换处：录像带横向撕裂几帧 + 一瞬间的信号丢失；段落中间偶尔有一两帧跟踪错误 */
+/** 段落切换处：像换台一样，横向撕裂几帧 + 一瞬间的信号丢失 */
 const CUTS = SCENES.slice(1)
   .filter((sc) => sc.id !== 'return') // 结尾自己有倒带效果
   .map((sc) => sec(sc.from));
 const tearAt = (f: number) => {
   let t = 0;
   for (const b of CUTS) t = Math.max(t, interpolate(f, [b - 4, b - 1, b + 1, b + 4], [0, 1, 1, 0], clamp));
-  const near = CUTS.some((b) => Math.abs(f - b) < 30);
-  const blip = !near && f > 90 && rnd(Math.floor(f / 2) * 1.37 + 5) > 0.985 ? 0.25 : 0;
-  return Math.max(t, blip);
+  return t;
 };
 const staticAt = (f: number) => {
   let s = 0;
@@ -64,7 +60,6 @@ export const Intro: React.FC = () => {
   const end = TOTAL_FRAMES;
   return (
     <AbsoluteFill style={{ background: '#000' }}>
-      <RoughenFilter />
       <TapeFilters tear={Math.round(tear * 260)} seed={f % 97} />
       <AbsoluteFill style={{ filter: `${tear > 0.01 ? 'url(#tear) ' : ''}url(#vhs) saturate(0.9) contrast(0.95)` }}>
         {SCENES.map((s) => {

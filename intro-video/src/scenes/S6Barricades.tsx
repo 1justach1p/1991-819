@@ -1,45 +1,19 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, Easing, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { Caption, KenBurns } from '../components/Media';
-import { DocLine, DocTitle, focusP, Paper, Soft, Stamp } from '../components/Paper';
+import { ArchiveClip, Caption, KenBurns } from '../components/Media';
+import { WallClock } from '../components/Clock';
+import { DocLine, DocTitle, focusP, Paper, Soft } from '../components/Paper';
 import { archiveFilter, C, FANG, MONO, SERIF } from '../lib/style';
-import { chunkAt, hlAt, lineAt, sceneDur } from '../lib/timeline';
+import { chunkAt, hlAt, lineAt, sceneDur, wordAt } from '../lib/timeline';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
-/** 指针钟：红色扇区标出凌晨三点。
- *  从 8月20日 20:00（委员会开会批准计划）起走，旁白说到“凌晨三点”时正好停在 03:00，扇区随之变亮 */
-const Clock: React.FC<{ x: number; y: number; r: number; land: number }> = ({ x, y, r, land }) => {
+/** 挂钟：从 8月20日 20:00（委员会开会批准计划）起走，旁白说到“凌晨三点”时正好停在 03:00 */
+const ThunderClock: React.FC<{ land: number }> = ({ land }) => {
   const f = useCurrentFrame();
   const t = interpolate(f, [24, land], [20, 27], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-  const hit = interpolate(f, [land - 4, land + 8], [0, 1], clamp);
-  const hh = t % 12; // 带小数的小时，时针角度直接由它决定
-  const mm = (t % 1) * 60;
-  const ha = (hh / 12) * 360;
-  const ma = (mm / 60) * 360;
-  return (
-    <svg width={r * 2 + 40} height={r * 2 + 40} style={{ position: 'absolute', left: x - r - 20, top: y - r - 20 }}>
-      <g transform={`translate(${r + 20} ${r + 20})`}>
-        <circle r={r + 8} fill="#141312" stroke="#3a3530" strokeWidth={6} />
-        {/* 03:00 的目标扇区 */}
-        <path d={`M 0 0 L ${r * Math.sin((80 * Math.PI) / 180)} ${-r * Math.cos((80 * Math.PI) / 180)} A ${r} ${r} 0 0 1 ${r * Math.sin((100 * Math.PI) / 180)} ${-r * Math.cos((100 * Math.PI) / 180)} Z`} fill={`rgba(229,53,43,${0.45 + 0.4 * hit})`} />
-        {Array.from({ length: 60 }, (_, i) => {
-          const a = (i / 60) * Math.PI * 2;
-          const l = i % 5 === 0 ? 22 : 9;
-          return <line key={i} x1={Math.sin(a) * (r - l)} y1={-Math.cos(a) * (r - l)} x2={Math.sin(a) * r} y2={-Math.cos(a) * r} stroke="#d8d2c4" strokeWidth={i % 5 === 0 ? 4 : 1.5} />;
-        })}
-        {[12, 3, 6, 9].map((n, i) => (
-          <text key={n} x={Math.sin((i * Math.PI) / 2) * (r - 50)} y={-Math.cos((i * Math.PI) / 2) * (r - 50) + 14} fontSize={40} fill={n === 3 ? C.redHot : '#d8d2c4'} textAnchor="middle" fontFamily={MONO} fontWeight={700}>
-            {n}
-          </text>
-        ))}
-        <line x1={0} y1={0} x2={Math.sin((ha * Math.PI) / 180) * r * 0.5} y2={-Math.cos((ha * Math.PI) / 180) * r * 0.5} stroke="#ece9e0" strokeWidth={12} strokeLinecap="round" />
-        <line x1={0} y1={0} x2={Math.sin((ma * Math.PI) / 180) * r * 0.8} y2={-Math.cos((ma * Math.PI) / 180) * r * 0.8} stroke="#ece9e0" strokeWidth={6} strokeLinecap="round" />
-        <circle r={12} fill={C.redHot} />
-      </g>
-    </svg>
-  );
+  return <WallClock x={470} y={560} r={270} hours={t} />;
 };
 
 const VICTIMS = [
@@ -56,21 +30,31 @@ export const S6Barricades: React.FC = () => {
   const tunnel = lineAt('l13');
   const pT = focusP(f, hlAt('l12', '凌晨三点') - 2); // 对焦到“8月21日 03:00”
   const names = chunkAt('l13', 1);
-  const swap = chunkAt('l11', 1) + 10;
+  const trolley = wordAt('l11', '无轨电车') - 4;
+  const body = wordAt('l11', '自己') - 4;
+  const swap = wordAt('l11', '在') - 4;
+  const flowers = names - 8; // 说到“三个人”时切到牺牲处的鲜花
+  const tape = archiveFilter(0.7, 0.95, 1.1, 0.1);
   return (
     <AbsoluteFill style={{ background: '#000' }}>
-      <Sequence durationInFrames={swap + 6}>
-        <KenBurns src="photos/barricades_aug20.jpg" dur={swap} kb={{ scale: [1.05, 1.18], x: [1, -2] }} filter={archiveFilter(0.2, 0.85, 1.2, 0.2)} />
-        <Caption text="8月20日，白宫附近新阿尔巴特大街口的街垒" delay={l11} />
+      {/* “数万名市民用无轨电车、钢筋和自己的身体，在白宫四周筑起街垒”：按旁白切四个镜头 */}
+      <Sequence durationInFrames={trolley}>
+        <ArchiveClip src="video/sm_crowd_wh.mp4" dur={trolley} kb={{ scale: [1.06, 1.12] }} filter={tape} />
+        <Caption text="8月20日，白宫前" delay={l11} />
+      </Sequence>
+      <Sequence from={trolley} durationInFrames={body - trolley}>
+        <ArchiveClip src="video/sm_trolley_barricade.mp4" dur={body - trolley} kb={{ scale: [1.06, 1.1] }} filter={tape} />
+      </Sequence>
+      <Sequence from={body} durationInFrames={swap - body}>
+        <ArchiveClip src="video/sm_crowd_on_tank.mp4" dur={swap - body} kb={{ scale: [1.14, 1.2] }} filter={tape} />
       </Sequence>
       <Sequence from={swap} durationInFrames={thunder - swap}>
-        <KenBurns src="photos/defenders.jpg" dur={thunder - swap} kb={{ scale: [1.04, 1.16], y: [1, -1] }} filter={archiveFilter(0, 0.85, 1.15, 0.15)} />
-        <Caption text="8月20日，白宫的保卫者" delay={4} />
+        <ArchiveClip src="video/sm_barricade_wh.mp4" dur={thunder - swap} kb={{ scale: [1.06, 1.1] }} filter={tape} />
       </Sequence>
       {/* “雷霆” */}
       <Sequence from={thunder} durationInFrames={tunnel - thunder}>
         <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 30% 50%, #1a1716, #070606 75%)' }}>
-          <Clock x={470} y={560} r={260} land={hlAt('l12', '凌晨三点') - thunder + 15} />
+          <ThunderClock land={hlAt('l12', '凌晨三点') - thunder + 15} />
           <Paper x={900} y={210} w={900} inAt={4} rotate={-1.2}>
             <Soft p={pT}>
               <DocTitle ru="ОПЕРАЦИЯ «ГРОМ»" cn="“雷霆”行动" />
@@ -88,14 +72,16 @@ export const S6Barricades: React.FC = () => {
               <div style={{ fontFamily: FANG, fontSize: 20, marginTop: 18, opacity: 0.6 }}>示意：据紧急委员会案起诉书与检察官著作整理</div>
             </Soft>
           </Paper>
-          <Soft p={pT} style={{ position: 'absolute', inset: 0 }}>
-            <Stamp text="批准" sub="1991.08.20" at={hlAt('l12', '“雷霆”') - thunder} x={1545} y={232} size={66} rotate={8} />
-          </Soft>
         </AbsoluteFill>
       </Sequence>
       {/* 隧道 */}
       <Sequence from={tunnel}>
-        <KenBurns src="photos/trolleybus_burnt.jpg" dur={dur - tunnel} kb={{ scale: [1.05, 1.22], x: [0, 2] }} filter={archiveFilter(0, 0.82, 1.2, 0.1)} />
+        <Sequence durationInFrames={flowers - tunnel}>
+          <KenBurns src="photos/trolleybus_burnt.jpg" dur={flowers - tunnel} kb={{ scale: [1.05, 1.16], x: [0, 2] }} filter={archiveFilter(0, 0.82, 1.2, 0.1)} />
+        </Sequence>
+        <Sequence from={flowers - tunnel}>
+          <ArchiveClip src="video/sm_flowers.mp4" dur={dur - flowers} kb={{ scale: [1.06, 1.14] }} filter={tape} />
+        </Sequence>
         <AbsoluteFill style={{ background: 'linear-gradient(90deg, rgba(0,0,0,0.05), rgba(0,0,0,0.55))' }} />
         <Caption text="8月22日，斯摩棱斯克广场上被烧毁的无轨电车街垒" delay={4} top />
         <div style={{ position: 'absolute', right: 120, top: 360, display: 'flex', flexDirection: 'column', gap: 22 }}>
@@ -103,7 +89,7 @@ export const S6Barricades: React.FC = () => {
             const at = names - tunnel + i * 14;
             const o = interpolate(f - tunnel, [at, at + 14], [0, 1], clamp);
             return (
-              <div key={ru} style={{ opacity: o, translate: `${(1 - o) * 30}px 0px`, background: 'rgba(0,0,0,0.75)', borderLeft: `6px solid ${C.white}`, padding: '12px 26px', minWidth: 560 }}>
+              <div key={ru} style={{ opacity: o, translate: `${(1 - o) * 20}px 0px`, textShadow: '0 0 4px rgba(0,0,0,0.9), 0 2px 3px rgba(0,0,0,0.9)', minWidth: 560 }}>
                 <div style={{ fontFamily: SERIF, fontSize: 44, color: C.white, letterSpacing: 4 }}>
                   {cn}
                   <span style={{ fontSize: 28, marginLeft: 18, color: 'rgba(236,235,230,0.6)' }}>{age}</span>
@@ -120,9 +106,6 @@ export const S6Barricades: React.FC = () => {
           <Audio src={staticFile('sfx/tick.wav')} volume={0.45} />
         </Sequence>
       ))}
-      <Sequence from={hlAt('l12', '“雷霆”')} durationInFrames={20}>
-        <Audio src={staticFile('sfx/stamp.wav')} volume={0.6} />
-      </Sequence>
       <Sequence from={tunnel - 2} durationInFrames={20}>
         <Audio src={staticFile('sfx/static.wav')} volume={0.18} />
       </Sequence>

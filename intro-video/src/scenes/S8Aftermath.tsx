@@ -2,7 +2,7 @@ import React from 'react';
 import { AbsoluteFill, interpolate, Sequence, useCurrentFrame } from 'remotion';
 import { FocusImage, focusP } from '../components/Paper';
 import { ArchiveClip, Caption } from '../components/Media';
-import { camAt, USSRMap } from '../components/USSRMap';
+import { camAt, PAPER, USSRMap } from '../components/USSRMap';
 import { archiveFilter, C, SERIF } from '../lib/style';
 import { chunkAt, lineAt, sceneDur } from '../lib/timeline';
 
@@ -25,9 +25,10 @@ const ORDER: [string, string][] = [
   ['tm', '10.27'],
   ['kz', '12.16'],
 ];
+// 宣布独立后，在印刷地图上换成各自的颜色（政区图常见的浅色）
 const COLORS: Record<string, string> = {
-  lt: '#7a7a62', ge: '#6e6a5a', ee: '#5f6e78', lv: '#7b6a5c', ua: '#7d7550', by: '#6a7560', md: '#806a62',
-  az: '#5d6f70', kg: '#7a6a70', uz: '#6e7066', tj: '#6a6070', am: '#7a6655', tm: '#6f6a58', kz: '#5f6a74',
+  lt: '#cfc48f', ge: '#bccb9c', ee: '#aec3cc', lv: '#cdb092', ua: '#dccb83', by: '#bccba2', md: '#d2ada4',
+  az: '#a9c6c0', kg: '#c8b3c2', uz: '#cdc8a0', tj: '#bbadc9', am: '#d2b493', tm: '#cdc196', kz: '#adbdcd',
 };
 const SMALL = new Set(['ee', 'lv', 'lt', 'md', 'am', 'az', 'ge']);
 
@@ -84,26 +85,29 @@ export const S8Aftermath: React.FC = () => {
         <USSRMap
           cam={cam}
           fill={(id) => {
-            if (id === 'ru') return '#4a0f12';
+            if (id === 'ru') return PAPER.ussr;
             const at = revealAt(id);
             const p = interpolate(f, [at, at + 8], [0, 1], clamp);
-            return p > 0.5 ? COLORS[id] ?? '#666' : '#4a0f12';
+            return p > 0.5 ? COLORS[id] ?? PAPER.land : PAPER.ussr;
           }}
           showNames={(id) => (id === 'ru' ? 0 : interpolate(f, [revealAt(id), revealAt(id) + 6], [0, 1], clamp))}
           labelOffset={{ ee: [60, -30], lv: [95, 2], lt: [-70, 18], by: [10, 20], md: [-50, 4], ua: [0, -10], ge: [-60, -16], am: [-70, 30], az: [55, 18], tm: [-80, 10], uz: [40, 30], kg: [70, 0], tj: [-5, 30], kz: [0, -20] }}
+          focus={{ x: 900, y: 560, rx: 1050, ry: 640, p: 0.85 }}
+          overlay={
+            <div style={{ position: 'absolute', right: 150, bottom: 250, fontFamily: SERIF, fontSize: 24, lineHeight: 1.5, color: PAPER.ink, textAlign: 'right', opacity: 0.85 }}>
+              各加盟共和国宣布独立的日期
+              <br />
+              立陶宛、格鲁吉亚早在政变前
+              <br />
+              白俄罗斯 8.25：主权宣言获得宪法效力
+            </div>
+          }
           labelFor={(r) => {
             const d = ORDER.find((o) => o[0] === r.id)?.[1];
             if (!d) return null;
             return SMALL.has(r.id) ? `${r.name}\n${d}` : `${r.name}\n${d}`;
           }}
         />
-        <div style={{ position: 'absolute', right: 110, bottom: 240, fontFamily: '"Courier New", monospace', fontSize: 22, color: 'rgba(236,235,230,0.55)', textAlign: 'right' }}>
-          各加盟共和国宣布独立的日期
-          <br />
-          <span style={{ color: C.amber }}>立陶宛、格鲁吉亚早在政变前</span>
-          <br />
-          白俄罗斯 8.25：主权宣言获得宪法效力
-        </div>
       </Sequence>
       <Sequence from={flag}>
         <FlagFootage dur={dur - flag} />

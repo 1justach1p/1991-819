@@ -23,7 +23,9 @@ bash scripts/export_web.sh     # 压成 720p、响度标准化，写入 ../intro
   - 改了解说词跑 `python scripts/tts.py` 只重新生成改过的句子；`--force` 全部重新生成。
 - `scripts/prepare_assets.sh` 记录了原始素材（Wikimedia Commons 下载，不入库）的裁剪与压缩方式，以及用 ffmpeg 合成的音效。
 - `scripts/stills.mjs 12s 40s …` 批量渲染静帧，检查画面。
-- 画面质感（`src/components/FilmLook.tsx`）：按“电视节目翻录到录像带”处理，有色彩溢出、显像管条纹、跟踪噪条；段落之间用几帧横向撕裂和信号丢失过渡。字幕不经过这层处理，保持清晰，样式按游戏过场动画：小号白字，没有底框。
+- 画面质感（`src/components/FilmLook.tsx`）：按“在显像管电视上播放、再凑近翻拍”处理，有色彩溢出、竖向 RGB 荧光条纹、细扫描线；段落之间用几帧横向撕裂和信号丢失过渡，像换台。字幕不经过这层处理，保持清晰，样式按游戏过场动画：小号白字，没有底框。
 - 文件上的重点用对焦表现：重点以外的文字虚化变暗（`Soft`、`FocusImage`），不再用红笔划线。
+- 地图（`src/components/USSRMap.tsx`）画成摊在桌上的一张印刷政区图，用对焦突出要讲的地方。
 - 风格参考素材放在仓库根目录的 `参考/`，已加入 .gitignore，不入库。
+- 1991 年 8 月的苏联录像取自 Seventeen Moments in Soviet History 网站（原始素材放在 `_dl/sm1991/`，不入库），截取方式见 `scripts/prepare_assets.sh`。
 - 字体：字幕用思源黑体，标题与文件用华文中宋/仿宋，打字机用 Courier New（均为本机系统字体）；片尾 logo 用游戏自带的像素字体。

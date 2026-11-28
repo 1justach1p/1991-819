@@ -35,47 +35,37 @@ export const NoiseCanvas: React.FC<{
   return <canvas ref={ref} width={w} height={h} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', ...style }} />;
 };
 
-/** 电视节目翻录到录像带的质感（叠在画面上，字幕不受影响）：
- *  抬起的黑位偏青、亮部偏暖，彩色噪点，隔行扫描线，偶尔滚过的跟踪噪条，画面最底部的磁头切换噪声，轻微暗角 */
+/** 显像管电视上播放、再凑近翻拍的质感（叠在画面上，字幕不受影响）：
+ *  竖向的 RGB 荧光条纹、细扫描线、抬起的黑位偏青、亮部偏暖、轻微噪点与暗角。
+ *  条纹间距 6px、扫描线 4px：导出 720p 缩小后仍不会出现摩尔纹 */
 export const TapeLook: React.FC = () => {
   const f = useCurrentFrame();
-  const seg = Math.floor(f / 50);
-  const band = rnd(seg * 3.7 + 1) > 0.72; // 约四分之一的时间段有一条跟踪噪条滚过
-  const bandY = ((f % 50) / 50) * 115 - 8;
   return (
     <AbsoluteFill style={{ pointerEvents: 'none' }}>
       <AbsoluteFill style={{ background: 'rgb(12,22,25)', mixBlendMode: 'lighten', opacity: 0.6 }} />
       <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(255,150,100,0.10), rgba(90,170,200,0.08))', mixBlendMode: 'soft-light' }} />
-      <NoiseCanvas seed={f + 1} w={640} h={360} contrast={1.3} mono={false} style={{ opacity: 0.045, mixBlendMode: 'screen' }} />
-      <NoiseCanvas seed={f * 3 + 2} w={480} h={270} contrast={1.4} style={{ opacity: 0.07, mixBlendMode: 'overlay' }} />
+      <NoiseCanvas seed={f + 1} w={640} h={360} contrast={1.3} mono={false} style={{ opacity: 0.04, mixBlendMode: 'screen' }} />
+      <NoiseCanvas seed={f * 3 + 2} w={480} h={270} contrast={1.4} style={{ opacity: 0.06, mixBlendMode: 'overlay' }} />
       <AbsoluteFill
         style={{
-          backgroundImage: 'repeating-linear-gradient(90deg, #ff5040 0px, #ff5040 1px, #50ff60 1px, #50ff60 2px, #4060ff 2px, #4060ff 3px)',
+          backgroundImage: 'repeating-linear-gradient(90deg, #ff4a3a 0px, #ff4a3a 2px, #46ff5a 2px, #46ff5a 4px, #3a5cff 4px, #3a5cff 6px)',
           mixBlendMode: 'multiply',
-          opacity: 0.16,
+          opacity: 0.26,
         }}
       />
       <AbsoluteFill
         style={{
-          backgroundImage: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.12) 0px, rgba(0,0,0,0.12) 1px, transparent 1px, transparent 3px)',
+          backgroundImage: 'repeating-linear-gradient(0deg, rgba(0,0,0,0.5) 0px, rgba(0,0,0,0.5) 1px, transparent 1px, transparent 4px)',
           opacity: 0.35,
         }}
       />
-      {band ? (
-        <div style={{ position: 'absolute', left: 0, right: 0, top: `${bandY}%`, height: '3%', overflow: 'hidden', opacity: 0.4, mixBlendMode: 'screen' }}>
-          <NoiseCanvas seed={f * 5 + 9} w={480} h={10} contrast={2.2} style={{ filter: 'blur(0.6px)' }} />
-        </div>
-      ) : null}
-      <div style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 14, overflow: 'hidden', opacity: 0.55 }}>
-        <NoiseCanvas seed={f * 7 + 5} w={320} h={4} contrast={1.8} mono={false} />
-      </div>
-      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(0,0,0,0.38) 100%)' }} />
+      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,0.42) 100%)' }} />
     </AbsoluteFill>
   );
 };
 
-/** 录像带的色彩溢出（红、蓝通道错开并横向晕开，绿通道保持清晰）与横向撕裂。
- *  #vhs 一直加在画面上；#tear 只在切换处和偶发的跟踪错误时加，tear 为最大横移像素 */
+/** 显像管的色彩溢出（红、蓝通道错开并横向晕开，绿通道保持清晰）与换台时的横向撕裂。
+ *  #vhs 一直加在画面上；#tear 只在段落切换处加，tear 为最大横移像素 */
 export const TapeFilters: React.FC<{ tear: number; seed: number }> = ({ tear, seed }) => (
   <svg width={0} height={0} style={{ position: 'absolute' }}>
     <defs>

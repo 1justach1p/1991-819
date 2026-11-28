@@ -12,10 +12,7 @@ img() { # 源文件 目标名：最长边 2400，统一 jpg
 }
 img "$DL/photos/10_10_gkchp.jpg"                                          doc_decree59
 img "$DL/photos/1991_August_Moscow.jpg"                                   tunnel_flowers
-img "$DL/photos4/Barricades__8000382234__a2b9ad.jpg"                       barricades_aug20
 img "$DL/photos/1991_Oleg_Klimov_Liberty_SU.jpg"                          yeltsin_balcony
-img "$DL/photos/1991_Oleg_Klimov_Liberty_SU_02.jpg"                       defenders
-img "$DL/photos/1991_coup_attempt1.jpg"                                   redsquare_t80
 img "$DL/photos/1991_coup_attempt4.jpg"                                   bridge_t80
 img "$DL/photos/August_1991_Kalininski_prospect.jpg"                      kalinin_march
 img "$DL/photos/August_1991_Manezhnaya_Square.jpg"                        manezhnaya
@@ -23,7 +20,6 @@ img "$DL/photos/Boris_Yeltsin_22_August_1991_1.jpg"                       yeltsi
 img "$DL/photos/Boris_Yeltsin_waves.jpg"                                  yeltsin_waves
 img "$DL/photos/Moscow_River_and_the_Russian_parliament__800038597.jpg"   river_monday
 img "$DL/photos/Smolenskaya__8000375415_.jpg"                             trolleybus_burnt
-img "$DL/photos/T_72_tank_in_Moscow__August_1991__cropped_.jpg"           t72_flowers
 img "$DL/photos/Tanks_by_the_White_House__8000381755_.jpg"                tanks_wh
 img "$DL/photos2/Democratic_Russia__Special_edition__20_0_9b5d63.jpg"     doc_appeal
 img "$DL/photos2/Withdrawal__8000379368__ebf084.jpg"                      withdrawal
@@ -38,6 +34,15 @@ clip "$DL/media/mt2143.mov" 190 30 airport_night      # 1991-07-29 夜，莫斯�
 clip "$DL/media/mt2143.mov" 244 12 drummers           # 同上，红星军鼓
 clip "$DL/media/mt2159.mov" 96  14 rada_hall          # 1991-08-01 基辅，乌克兰最高苏维埃会场
 clip "$DL/media/mt2159.mov" 842 16 rada_wide          # 同上，全景
+# 1991 年 8 月的苏联录像，取自 Seventeen Moments in Soviet History 网站（原始来源：克拉斯诺戈尔斯克俄罗斯国家影像档案馆；授权待确认）
+clip "$DL/sm1991/82091.mp4"  6.0  4.8 sm_tank_column        # 8月20日《时间》节目：坦克纵队穿过人群
+clip "$DL/sm1991/30819b.mp4" 10.6 3.6 sm_manege_btr         # 马涅日广场，克里姆林宫塔楼前的装甲车
+clip "$DL/sm1991/30819b.mp4" 69.0 6.0 sm_crowd_wh           # 白宫前的人群与坦克
+clip "$DL/sm1991/30819b.mp4" 24.5 5.5 sm_barricade_wh       # 白宫前的街垒
+clip "$DL/sm1991/30819b.mp4" 35.8 5.7 sm_trolley_barricade  # 无轨电车筑成的街垒
+clip "$DL/sm1991/82091.mp4"  56.5 4.0 sm_crowd_on_tank      # 8月20日，市民爬上坦克与士兵交谈
+clip "$DL/sm1991/30819b.mp4" 50.6 5.2 sm_flowers            # 遇难者牺牲处的鲜花
+clip "$DL/sm1991/31798a.mp4" 67.5 6.0 sm_flag_rally         # 政变失败后，白宫前人群传过巨幅三色旗
 ffmpeg -y -loglevel error -ss 236 -i "$DL/media/mt2154.mov" -frames:v 1 -q:v 2 "$P/photos/gorbachev_still.jpg"
 
 ffmpeg -y -loglevel error -i "$DL/media/swan10.mp3" -c:a libmp3lame -q:a 2 "$P/audio/swan_lake_no10.mp3"
@@ -55,9 +60,6 @@ ffmpeg -y -loglevel error -f lavfi -i "anoisesrc=color=white:amplitude=0.5:d=1.2
 ffmpeg -y -loglevel error -f lavfi -i "aevalsrc='lt(t,0.03)*sin(2*PI*2400*t)*exp(-t*180)+lt(t,0.03)*0.6*sin(2*PI*1500*t)*exp(-t*140)':s=$SR:d=0.12" $P/sfx/tick.wav
 # 打字机按键
 ffmpeg -y -loglevel error -f lavfi -i "anoisesrc=color=white:amplitude=0.9:d=0.05:r=$SR" -af "highpass=f=1800,afade=t=out:st=0.004:d=0.045,volume=0.8" $P/sfx/key.wav
-# 印章 / 落锤
-ffmpeg -y -loglevel error -f lavfi -i "aevalsrc='0.9*sin(2*PI*(70-40*t)*t)*exp(-t*9)':s=$SR:d=0.6" -f lavfi -i "anoisesrc=color=pink:amplitude=0.6:d=0.15:r=$SR" \
-  -filter_complex "[1]lowpass=f=1200,afade=t=out:st=0.01:d=0.14[n];[0][n]amix=inputs=2:weights=1 0.7" $P/sfx/stamp.wav
 # 低频冲击（坦克）
 ffmpeg -y -loglevel error -f lavfi -i "aevalsrc='0.95*sin(2*PI*(48-22*t)*t)*exp(-t*1.6)':s=$SR:d=2.6" -f lavfi -i "anoisesrc=color=brown:amplitude=0.5:d=2.6:r=$SR" \
   -filter_complex "[1]lowpass=f=180,afade=t=out:st=0.2:d=2.3[n];[0][n]amix=inputs=2:weights=1 0.9" $P/sfx/boom.wav

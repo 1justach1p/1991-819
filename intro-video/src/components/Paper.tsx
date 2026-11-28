@@ -120,60 +120,6 @@ export const FocusImage: React.FC<{ src: string; p: number; cx: number; cy: numb
   );
 };
 
-/** 红色印章：砸下来的效果 */
-export const Stamp: React.FC<{ text: string; sub?: string; at: number; x: number; y: number; size?: number; rotate?: number; color?: string }> = ({
-  text,
-  sub,
-  at,
-  x,
-  y,
-  size = 96,
-  rotate = -12,
-  color = C.redHot,
-}) => {
-  const f = useCurrentFrame();
-  if (f < at) return null;
-  const p = interpolate(f, [at, at + 5], [0, 1], { ...clamp, easing: Easing.in(Easing.quad) });
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: x,
-        top: y,
-        rotate: `${rotate}deg`,
-        scale: String(2.2 - 1.2 * p),
-        opacity: 0.2 + 0.7 * p,
-        border: `${Math.round(size / 14)}px solid ${color}`,
-        borderRadius: 10,
-        padding: `${size * 0.08}px ${size * 0.3}px`,
-        color,
-        fontFamily: SERIF,
-        fontWeight: 900,
-        fontSize: size,
-        lineHeight: 1.05,
-        letterSpacing: size * 0.12,
-        textAlign: 'center',
-        mixBlendMode: 'multiply',
-        filter: 'url(#roughen)',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {text}
-      {sub ? <div style={{ fontFamily: MONO, fontSize: size * 0.28, letterSpacing: 4, fontWeight: 700, marginTop: 4 }}>{sub}</div> : null}
-    </div>
-  );
-};
-
-/** 印章边缘做旧用的 SVG 滤镜（放一次即可） */
-export const RoughenFilter: React.FC = () => (
-  <svg width={0} height={0} style={{ position: 'absolute' }}>
-    <filter id="roughen">
-      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves={2} seed={4} />
-      <feDisplacementMap in="SourceGraphic" scale={5} />
-    </filter>
-  </svg>
-);
-
 /** 人物：一张冲印出来的照片，白边下方打字标注姓名与身份 */
 export const PersonCard: React.FC<{
   photo: string;

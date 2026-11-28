@@ -1,35 +1,28 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
-import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, Easing, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import { ArchiveClip, Caption, KenBurns } from '../components/Media';
-import { DocTitle, focusP, Paper, Soft, Stamp } from '../components/Paper';
-import { camAt, PLACES, USSRMap } from '../components/USSRMap';
-import { archiveFilter, C, FANG, MONO, SANS } from '../lib/style';
-import { chunkAt, hlAt, lineAt, sceneDur } from '../lib/timeline';
+import { WallClock } from '../components/Clock';
+import { DocTitle, focusP, Paper, Soft } from '../components/Paper';
+import { archiveFilter, FANG, MONO } from '../lib/style';
+import { chunkAt, lineAt, sceneDur, wordAt } from '../lib/timeline';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
-/** 03:00 的数字钟 */
+/** 凌晨三点：墙上的挂钟停在 03:00，秒针一格一格地走；命令出现时挂钟让到左边 */
 const ThreeAM: React.FC<{ order: number }> = ({ order }) => {
   const f = useCurrentFrame();
   const secs = Math.max(0, Math.floor((f - 10) / 30));
-  const shrink = interpolate(f, [order, order + 20], [0, 1], clamp);
+  const tick = interpolate((f - 10) % 30, [0, 3], [0.6, 1], clamp); // 秒针跳一格的回弹
+  const move = interpolate(f, [order, order + 20], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left: interpolate(shrink, [0, 1], [460, 120]),
-        top: interpolate(shrink, [0, 1], [300, 250]),
-        scale: String(interpolate(shrink, [0, 1], [1, 0.55])),
-        transformOrigin: 'left top',
-        textAlign: 'left',
-      }}
-    >
-      <div style={{ fontFamily: SANS, fontSize: 44, color: 'rgba(236,235,230,0.75)', letterSpacing: 8 }}>8月21日 星期三</div>
-      <div style={{ fontFamily: MONO, fontWeight: 700, fontSize: 300, color: C.redHot, letterSpacing: 6, lineHeight: 1, textShadow: '0 0 40px rgba(229,53,43,0.45)' }}>
-        03:00<span style={{ fontSize: 120, color: 'rgba(229,53,43,0.7)' }}>:{String(secs).padStart(2, '0')}</span>
-      </div>
-    </div>
+    <WallClock
+      x={interpolate(move, [0, 1], [960, 470])}
+      y={interpolate(move, [0, 1], [540, 560])}
+      r={interpolate(move, [0, 1], [340, 270])}
+      hours={3 + secs / 3600}
+      seconds={f < 10 ? 0 : secs - 1 + tick}
+    />
   );
 };
 
@@ -59,21 +52,12 @@ const Order: React.FC<{ at: number; circle: number }> = ({ at, circle }) => {
 };
 
 export const S7Collapse: React.FC = () => {
-  const f = useCurrentFrame();
   const dur = sceneDur('collapse');
   const order = chunkAt('l14', 1);
   const nobody = chunkAt('l14', 2);
   const l15 = lineAt('l15');
-  const fail = hlAt('l15', '政变瓦解');
   const l16 = lineAt('l16');
-  const [bx, by] = PLACES.belbek;
-  const [vx, vy] = PLACES.vnukovo;
-  const fly = interpolate(f, [l16 + 10, dur - 20], [0, 1], clamp);
-  const cam = camAt(f - l16, [[0, { cx: 470, cy: 590, zoom: 2.6 }], [dur - l16, { cx: 480, cy: 585, zoom: 2.8 }]]);
-  // 航线：略带弧度
-  const mx = (bx + vx) / 2 - 40, my = (by + vy) / 2;
-  const qx = (1 - fly) * (1 - fly) * bx + 2 * (1 - fly) * fly * mx + fly * fly * vx;
-  const qy = (1 - fly) * (1 - fly) * by + 2 * (1 - fly) * fly * my + fly * fly * vy;
+  const rally = wordAt('l15', '不') - 4;
   return (
     <AbsoluteFill style={{ background: '#050505' }}>
       <Sequence durationInFrames={l15}>
@@ -83,42 +67,24 @@ export const S7Collapse: React.FC = () => {
         </AbsoluteFill>
       </Sequence>
       <Sequence from={l15} durationInFrames={l16 - l15}>
-        <KenBurns src="photos/withdrawal.jpg" dur={l16 - l15} kb={{ scale: [1.05, 1.2], x: [2, -2] }} filter={archiveFilter(0.35, 0.8, 1.15, 0.2)} />
-        <Caption text="8月21日上午，街头的坦克车队" delay={4} />
-        <Stamp text="失败" sub="ПРОВАЛ ПУТЧА" at={fail - l15} x={1250} y={240} size={130} rotate={-10} />
+        <Sequence durationInFrames={rally - l15}>
+          <KenBurns src="photos/withdrawal.jpg" dur={rally - l15} kb={{ scale: [1.05, 1.16], x: [2, -2] }} filter={archiveFilter(0.35, 0.8, 1.15, 0.2)} />
+          <Caption text="8月21日上午，街头的坦克车队" delay={4} />
+        </Sequence>
+        <Sequence from={rally - l15}>
+          <ArchiveClip src="video/sm_flag_rally.mp4" dur={l16 - rally} kb={{ scale: [1.06, 1.12] }} filter={archiveFilter(0.75, 0.95, 1.1, 0.1)} />
+          <Caption text="政变失败后，白宫前" delay={2} />
+        </Sequence>
       </Sequence>
       <Sequence from={l16}>
         <ArchiveClip src="video/airport_night.mp4" trimBefore={270} dur={dur - l16} filter={archiveFilter(0.35, 1.05, 1.15, 0.15)} kb={{ scale: [1.05, 1.15] }} />
         <Caption text="1991年7月，莫斯科机场的夜晚（资料影像）" delay={4} top />
-        {/* 航线小地图：别尔别克 → 伏努科沃 */}
-        <div style={{ position: 'absolute', right: 90, bottom: 230, width: 620, height: 349, border: '2px solid rgba(255,255,255,0.25)', overflow: 'hidden', boxShadow: '0 20px 50px rgba(0,0,0,0.7)' }}>
-          <div style={{ position: 'absolute', left: 0, top: 0, width: 1920, height: 1080, scale: String(620 / 1920), transformOrigin: 'left top' }}>
-            <USSRMap
-              cam={cam}
-              points={[
-                { at: [bx, by], label: '克里米亚', from: 0, color: C.gray, labelDx: -170, labelDy: 40 },
-                { at: [vx, vy], label: '莫斯科', from: 0, color: C.amber, labelDx: 20, labelDy: -10 },
-              ]}
-            >
-              {(k) => (
-                <g>
-                  <path d={`M ${bx} ${by} Q ${mx} ${my} ${vx} ${vy}`} fill="none" stroke="rgba(236,235,230,0.35)" strokeWidth={3 * k} strokeDasharray={`${8 * k} ${8 * k}`} />
-                  <circle cx={qx} cy={qy} r={10 * k} fill={C.white} stroke={C.redHot} strokeWidth={4 * k} />
-                </g>
-              )}
-            </USSRMap>
-          </div>
-          <div style={{ position: 'absolute', left: 14, bottom: 10, fontFamily: MONO, fontSize: 18, color: C.amber, letterSpacing: 1 }}>1991.08.22  ВНУКОВО</div>
-        </div>
       </Sequence>
-      {Array.from({ length: 3 }, (_, i) => (
-        <Sequence key={i} from={12 + i * 30} durationInFrames={8}>
+      {Array.from({ length: Math.max(0, Math.floor((l15 - 20) / 30)) }, (_, i) => (
+        <Sequence key={i} from={10 + i * 30} durationInFrames={8}>
           <Audio src={staticFile('sfx/tick.wav')} volume={0.5} />
         </Sequence>
       ))}
-      <Sequence from={fail} durationInFrames={20}>
-        <Audio src={staticFile('sfx/stamp.wav')} volume={0.7} />
-      </Sequence>
       <Sequence from={l15 - 2} durationInFrames={20}>
         <Audio src={staticFile('sfx/static.wav')} volume={0.18} />
       </Sequence>

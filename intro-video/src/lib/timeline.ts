@@ -14,6 +14,7 @@ export type Line = {
   dur: number;
   chunks: Chunk[];
   hl: { text: string; at: number }[];
+  words: { t: string; s: number }[];
 };
 export type Scene = { id: string; from: number; to: number };
 
@@ -57,6 +58,14 @@ export const hlAt = (id: string, text: string) => {
   const h = l.hl.find((x) => x.text === text);
   if (!h) throw new Error(`no hl ${text} in ${id}`);
   return sec(l.start + h.at - scene(l.scene).from);
+};
+
+/** 某个词被念到的帧（相对场景），用于按旁白切镜头 */
+export const wordAt = (id: string, text: string) => {
+  const l = line(id);
+  const w = l.words.find((x) => x.t === text);
+  if (!w) throw new Error(`no word ${text} in ${id}`);
+  return sec(l.start + w.s - scene(l.scene).from);
 };
 
 /** 绝对帧上是否有人在说话（用于音乐闪避） */
