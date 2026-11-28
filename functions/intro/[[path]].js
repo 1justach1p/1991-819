@@ -5,9 +5,13 @@
  * 这里把静态文件取出来，按 Range 截取后返回 206；其他路径不经过这个函数（不占免费额度）。
  * 函数里拿到的静态文件响应不一定带 Content-Length（平台发给浏览器时才补上），
  * 所以构建时 tools/cf_build.sh 会把 intro/ 下每个文件的大小写进 intro/_sizes.json 备查。
- * GitHub Pages 本身支持 Range，这个文件在那边不起作用。 */
+ * GitHub Pages 本身支持 Range，这个文件在那边不起作用。
+ *
+ * 按 RFC 9110 §14 处理：Range 只对 GET 有意义（HEAD 一律按没有 Range 回答）；单位不分大小写；
+ * 语法无效的区间（末位置小于首位置）、多段区间一律忽略 Range，返回 200 和整个文件；
+ * 起点超出文件末尾返回 416。 */
 
-const RANGE = /^bytes=(\d*)-(\d*)$/;
+const RANGE = /^bytes=(\d*)-(\d*)$/i;
 
 // 只取 [start, end] 这一段；前面的数据读过就丢，读到 end 就停（只切片，不复制）
 function slice(body, start, end) {
@@ -50,18 +54,29 @@ export async function onRequest(ctx) {
   if (res.status !== 200) return res;              // 304、404 等原样返回
   const headers = new Headers(res.headers);
   headers.set('Accept-Ranges', 'bytes');
-  const [size, src] = await assetSize(ctx, res);
-  headers.set('X-Size-Source', src);               // 诊断用：header / manifest / none
+  const head = request.method === 'HEAD';
   const range = request.headers.get('Range');
   const ifRange = request.headers.get('If-Range');
-  const m = range && RANGE.exec(range.trim());
-  // 没有 Range、格式不支持（多段）、文件大小未知，或 If-Range 对不上：返回整个文件
-  if (!m || (!m[1] && !m[2]) || !(size > 0) || (ifRange && ifRange !== res.headers.get('ETag'))) {
-    return new Response(request.method === 'HEAD' ? null : res.body, { status: 200, headers });
+  const m = !head && range ? RANGE.exec(range.trim()) : null;
+  // 没有 Range、HEAD、格式不支持（多段）或 If-Range 对不上：返回整个文件。这条路不用去查文件大小（HEAD 除外）
+  if (!m || (!m[1] && !m[2]) || (ifRange && ifRange !== res.headers.get('ETag'))) {
+    if (head) {
+      const [size] = await assetSize(ctx, res);
+      if (size > 0 && !headers.has('Content-Length')) headers.set('Content-Length', String(size));
+      return new Response(null, { status: 200, headers });
+    }
+    return new Response(res.body, { status: 200, headers });
   }
+  const [size, src] = await assetSize(ctx, res);
+  headers.set('X-Size-Source', src);               // 诊断用：header / manifest / none
+  // 文件大小未知：没法切，返回整个文件
+  if (!(size > 0)) return new Response(res.body, { status: 200, headers });
   let start, end;
-  if (m[1]) { start = Number(m[1]); end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1; }
-  else { start = Math.max(0, size - Number(m[2])); end = size - 1; }   // bytes=-N：最后 N 个字节
+  if (m[1]) {
+    start = Number(m[1]);
+    if (m[2] && Number(m[2]) < start) return new Response(res.body, { status: 200, headers }); // 末位置小于首位置：区间无效，忽略 Range
+    end = m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  } else { start = Math.max(0, size - Number(m[2])); end = size - 1; }   // bytes=-N：最后 N 个字节
   if (start >= size || start > end) {
     if (res.body) res.body.cancel().catch(() => {});
     headers.delete('Content-Length');
@@ -71,7 +86,7 @@ export async function onRequest(ctx) {
   const len = end - start + 1;
   headers.set('Content-Range', 'bytes ' + start + '-' + end + '/' + size);
   headers.set('Content-Length', String(len));
-  if (request.method === 'HEAD' || !res.body) return new Response(null, { status: 206, headers });
+  if (!res.body) return new Response(null, { status: 206, headers });
   // FixedLengthStream 让响应带上准确的 Content-Length（Workers 运行时提供）
   const { readable, writable } = new FixedLengthStream(len);
   ctx.waitUntil(slice(res.body, start, end).pipeTo(writable).catch(() => {}));

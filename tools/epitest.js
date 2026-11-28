@@ -24,7 +24,7 @@ function base(side, id) {
   s.lastTh = pickOf([undefined, 'th_quiet', 'th_refused', 'th_repelled']);
   if (id === 'ural') { s.dec.d62 = s.f.lobov = s.f.reserve = true; s.lose = pickOf(['lose_storm', 'lose_crowd']); s.leg = Math.max(25, s.leg); }
   if (id === 'split') { s.split = true; s.sep = 100; }
-  if (id === 'junta') { if (R() < 0.5) { s.gkEnd = 'junta'; s.hard = 100; } else { s.gkEnd = pickOf(['storm', 'crowd', 'leg', 'arrest', 'sign']); s.hard = 60 + Math.floor(R() * 40); } }
+  if (id === 'junta') { if (R() < 0.34) { s.gkEnd = 'junta'; s.hard = 100; } else if (R() < 0.5) { s.gkEnd = pickOf(['arrest', 'sign']); s.hard = 60 + Math.floor(R() * 40); } else { s.lose = pickOf(['lose_storm', 'lose_crowd', 'lose_leg']); s.hard = 60 + Math.floor(R() * 40); } } // 强攻、人群、合法性这三种赢法设的是 s.lose，不是 gkEnd
   C.norm(s);
   return s;
 }

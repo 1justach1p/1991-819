@@ -85,7 +85,7 @@ export const ArchiveClip: React.FC<{
 export const CLIP_SOUND = 0.4;
 
 /** 画面标注：一行简短的白字（时间、地点），左上或左下；素材来源统一写在 intro/CREDITS.md */
-export const Caption: React.FC<{ text: string; delay?: number; top?: boolean }> = ({ text, delay = 6, top = false }) => {
+export const Caption: React.FC<{ text: string; delay?: number; top?: boolean; backing?: boolean }> = ({ text, delay = 6, top = false, backing = false }) => {
   const f = useCurrentFrame();
   const o = interpolate(f, [delay, delay + 8], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
@@ -99,7 +99,9 @@ export const Caption: React.FC<{ text: string; delay?: number; top?: boolean }> 
         fontSize: 26,
         letterSpacing: 2,
         color: '#f3f2ee',
-        textShadow: '0 0 3px rgba(0,0,0,0.85), 0 1px 2px rgba(0,0,0,0.9)',
+        // 画面太亮时（福罗斯录像的浅色衬衫）垫一条向右渐隐的深色衬底，不做成硬边的底框
+        ...(backing ? { background: 'linear-gradient(90deg, rgba(0,0,0,0.62), rgba(0,0,0,0.5) 72%, rgba(0,0,0,0))', padding: '7px 60px 8px 16px', marginLeft: -16 } : {}),
+        textShadow: '0 0 3px rgba(0,0,0,0.95), 0 1px 2px rgba(0,0,0,0.95), 0 0 12px rgba(0,0,0,0.85), 0 0 26px rgba(0,0,0,0.6)',
       }}
     >
       {text}

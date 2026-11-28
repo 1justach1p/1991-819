@@ -137,6 +137,7 @@ function bmp(c, x, yB, dir, s, col) {
   R(c, dir > 0 ? tx + tw : tx - gl, top - tt, gl, 1, dk);
   return { x0, L, top: top - tt - 1, tx: tx + tw / 2, TH, HH, rear: X(0), front: X(L) };
 }
+Hh.bmp = bmp; // 白宫场景里画空降兵的战车也用它
 /* 军用卡车（ZIL-131 风格）侧视 */
 function truck(c, x, yB, dir, tod, s) {
   s = s || 1;
@@ -248,7 +249,8 @@ Art.scene('street', {
   base(c, w, h, o) {
     const tod = o.tod || 'day', r = rng(819), L = streetLayout(w, h);
     skyBand(c, w, L.yF, tod, 11);
-    farTower(c, Math.round(w * 0.8), L.yF, tod);
+    // plain：外地的普通街道（斯维尔德洛夫斯克、矿区小城）——没有莫斯科的高楼，也没有装甲纵队
+    if (!o.plain) farTower(c, Math.round(w * 0.8), L.yF, tod);
     const cols = ['#b49a6a', '#a89880', '#bca070', '#9c9488', '#b08c62', '#a49070'];
     let x = -6 - Math.floor(r() * 10), idx = 0;
     while (x < w + 6) {
@@ -256,7 +258,7 @@ Art.scene('street', {
       // 背后更远的楼（缝隙里可见）
       R(c, x - 4, top + 6, bw + 8, L.yF - top - 6, tint('#4a4844', tod));
       stalinBlock(c, x, bw, top, L.yF, tod, r, cols[idx % cols.length]);
-      if (idx === 1 || (idx === 4 && w > 260)) stalinTower(c, x + Math.round(bw / 2), top - 3, tod, r, cols[idx % cols.length]);
+      if (!o.plain && (idx === 1 || (idx === 4 && w > 260))) stalinTower(c, x + Math.round(bw / 2), top - 3, tod, r, cols[idx % cols.length]);
       x += bw + (r() < 0.5 ? 0 : 3 + Math.floor(r() * 5)); idx++;
     }
     // 远侧人行道
@@ -271,7 +273,7 @@ Art.scene('street', {
     const mk = tod === 'day' ? '#8a8a86' : tint('#9a9a94', tod, 0.15);
     for (let xx = 0; xx < w; xx += 14) { R(c, xx, L.yR + 9, 7, 1, mk); }
     R(c, 0, L.yN - 21, w, 1, shade(mk, 0.9)); R(c, 0, L.yN - 19, w, 1, shade(mk, 0.9));
-    for (let i = 0; i < 4; i++) sdither(c, 0, L.yV - 3 + i * 3, w, 1, shade(g, 0.72), 0.5); // 履带印
+    if (!o.plain) for (let i = 0; i < 4; i++) sdither(c, 0, L.yV - 3 + i * 3, w, 1, shade(g, 0.72), 0.5); // 履带印
     // 近侧路缘与人行道
     const cb = tint('#7a7670', tod, 0.1);
     R(c, 0, L.yN, w, 2, cb); R(c, 0, L.yN + 2, w, 1, shade(cb, 0.6));
@@ -283,9 +285,10 @@ Art.scene('street', {
   },
   anim(c, w, h, t, o) {
     const tod = o.tod || 'day', L = streetLayout(w, h), dir = o.leaving ? -1 : 1;
-    const margin = 64, span = w + margin * 2, n = Math.max(3, Math.round(span / 90)), gap = span / n, sp = 17;
-    const lights = tod !== 'day';
-    for (let i = 0; i < n; i++) {
+    // halt：车队停着不动（没油了）
+    const margin = 64, span = w + margin * 2, n = Math.max(3, Math.round(span / 90)), gap = span / n, sp = o.halt ? 0 : 17;
+    const lights = tod !== 'day' && !o.halt;
+    for (let i = 0; i < (o.plain ? 0 : n); i++) {
       const p = ((t * sp + i * gap) % span + span) % span;
       const x = Math.round(dir > 0 ? p - margin : w + margin - p);
       const kind = i % 3 === 1 ? 'bmp' : 'tank', s = 1.6;
@@ -303,7 +306,7 @@ Art.scene('street', {
       if (i % 2 === 0) { R(c, Math.round(info.tx) - 1, info.top - 3, 3, 3, tint('#2a2a24', tod, 0.3)); P(c, Math.round(info.tx), info.top - 1, tint('#8a6a50', tod, 0.3)); }
       // 尾气
       const rear = dir > 0 ? x0 - 1 : x0 + Ln + 1;
-      c.globalAlpha = tod === 'night' ? 0.15 : 0.3;
+      c.globalAlpha = o.halt ? 0 : tod === 'night' ? 0.15 : 0.3;
       for (let k = 0; k < 3; k++) { const d = ((t * 7 + k * 3) % 9); R(c, rear - dir * d, L.yV - 6 - d * 0.6, 2 + (d > 4 ? 1 : 0), 2, '#6a6a66'); }
       c.globalAlpha = 1;
       if (lights) { const fx = dir > 0 ? x0 + Ln - 1 : x0; R(c, fx, L.yV - 8, 1, 1, '#f4e0a0'); c.globalAlpha = 0.16; R(c, dir > 0 ? fx + 1 : fx - 12, L.yV - 8, 12, 3, '#f4e0a0'); c.globalAlpha = 1; }
@@ -316,7 +319,7 @@ Art.scene('street', {
         const ac = shade(f.coat, 0.85);
         if (f.flag) {
           R(c, sx, sy - 9, 1, 12, '#7a7a74'); R(c, sx, sy - 9, 1, 1, '#aaa');
-          Hh.flag(c, sx + 1, sy - 9, f.flag, t + f.ph, 7, 5);
+          Hh.flag(c, sx + 1, sy - 9, f.flag, t + f.ph, 8, 6);
         } else {
           const up = Math.sin(t * 6 + f.ph) > 0;
           if (up) { R(c, sx, sy - 5, 1, 6, ac); P(c, sx, sy - 6, '#9c7c64'); }
@@ -329,9 +332,12 @@ Art.scene('street', {
 
 /* ================================================================
    2. KREMLIN —— 红墙、斯帕斯塔、元老院穹顶
+   从红场面向宫墙（朝西南）看：左边是圣瓦西里大教堂和斯帕斯塔，
+   列宁墓在元老院塔的轴线上，元老院大楼的穹顶就在塔的正后方。
+   宫墙上只有五座塔有红星（红场这一侧是斯帕斯塔和尼古拉塔），元老院塔和其余小塔顶上是镀金的风向标。
    ================================================================ */
 function kremLayout(w, h) {
-  return { yW: Math.round(h * 0.6), yG: Math.round(h * 0.83), tx: Math.round(w * (w > 200 ? 0.63 : 0.66)), dx: Math.round(w * (w > 200 ? 0.26 : 0.22)) };
+  return { yW: Math.round(h * 0.6), yG: Math.round(h * 0.83), tx: Math.round(w * (w > 200 ? 0.35 : 0.3)), dx: Math.round(w * (w > 200 ? 0.64 : 0.7)) };
 }
 function merlons(c, x0, x1, yW, col, hi, sh) {
   for (let x = x0; x < x1; x += 8) {
@@ -351,7 +357,8 @@ function smallTower(c, cx, yW, yG, hgt, tod, night, wd) {
   for (let y = ap; y < top - 4; y++) { const hw = Math.round((wd / 2 - 2) * (y - ap) / (top - 4 - ap)); R(c, cx - hw, y, hw * 2 + 1, 1, Gr); P(c, cx - hw, y, shade(Gr, 1.3)); }
   R(c, cx - wd / 2 + 2, top - 4, wd - 4, 4, B);
   R(c, cx - 1, top - 3, 2, 3, '#100806');
-  P(c, cx, ap - 1, '#c83828'); R(c, cx - 1, ap - 2, 3, 1, '#c83828'); P(c, cx, ap - 3, '#c83828');
+  const Au = tint('#c8a040', tod, night ? 0.6 : 0.1); // 镀金的风向标（小塔上没有红星）
+  P(c, cx, ap - 1, Au); P(c, cx, ap - 2, Au); P(c, cx + 1, ap - 2, Au);
 }
 function spasskaya(c, cx, yG, yW, tod) {
   const night = isDark(tod);
@@ -472,19 +479,19 @@ Art.scene('kremlin', {
     for (let x = 22; x < w; x += 56) R(c, x, L.yW + 1, 3, L.yG - L.yW - 1, shade(B, 1.08));
     R(c, 0, L.yG - 2, w, 2, shade(B, 0.7));
     // 远端小塔
-    smallTower(c, Math.round(w * 0.06), L.yW, L.yG, 14, tod, night, 12);
-    smallTower(c, Math.round(w * 0.43), L.yW, L.yG, 12, tod, night, 12);
-    if (w > 260) smallTower(c, Math.round(w * 0.97), L.yW, L.yG, 13, tod, night, 12);
+    const mx = L.dx; // 列宁墓、元老院塔、穹顶在同一条轴线上
+    smallTower(c, Math.round(w * 0.95), L.yW, L.yG, 14, tod, night, 12);
+    smallTower(c, mx, L.yW, L.yG, 12, tod, night, 12); // 元老院塔
+    if (w > 260) smallTower(c, Math.round(w * 0.2), L.yW, L.yG, 13, tod, night, 12);
     // 斯帕斯塔
     spasskaya(c, L.tx, L.yG, L.yW, tod);
     // 夜间泛光
     if (night) for (let x = 10; x < w; x += 34) glow(c, x, L.yG - 3, 18, 12, '#f0a070', 0.03);
     // 蓝杉、陵墓
     const fc = tint('#2c4038', tod, night ? 0.25 : 0);
-    const mx = Math.round(w * 0.43);
-    [mx - 30, mx - 25, mx + 25, mx + 30, Math.round(w * 0.12), Math.round(w * 0.16)].forEach((fx, i) => fir(c, fx, L.yG, 14 + (i % 2) * 3, fc));
+    [mx - 30, mx - 25, mx + 25, mx + 30, Math.round(w * 0.84), Math.round(w * 0.88)].forEach((fx, i) => fir(c, fx, L.yG, 14 + (i % 2) * 3, fc));
     mausoleum(c, mx, L.yG, tod, night);
-    if (w >= 280) stBasil(c, w - 18, L.yG + 2, tod, night);
+    if (w >= 280) stBasil(c, 18, L.yG + 2, tod, night); // 广场的南端，在斯帕斯塔左边
     // 红场石板
     const cs = shade(gr, 0.72);
     for (let y = L.yG + 3, k = 0; y < h; y += 3 + (k >> 1), k++) { R(c, 0, y, w, 1, cs); for (let x = (k * 5) % 9; x < w; x += 9 + k) P(c, x, y - 1, cs); }
@@ -499,7 +506,7 @@ Art.scene('kremlin', {
     c.globalAlpha = 1;
     star5(c, sx - 3, sy, mix('#c01c10', '#ff5030', k), mix('#ff6040', '#ffb080', k));
     const dy = L.yW - 24;
-    Hh.flag(c, L.dx + 1, dy - 38, 'ussr', t, 13, 8);
+    Hh.flag(c, L.dx + 1, dy - 38, 'ussr', t, 16, 8); // 苏联国旗的比例是 1:2
   },
 });
 
@@ -609,6 +616,8 @@ Art.scene('lubyanka', {
       R(c, x, L.yB - gf + 4, 4, 9, night && r() < 0.07 ? '#8a6438' : GLASS[tod]); P(c, x, L.yB - gf + 4, G); P(c, x + 3, L.yB - gf + 4, G);
     }
     R(c, cx - 5, L.yB - 13, 10, 13, '#0a0808'); R(c, cx - 6, L.yB - 14, 12, 1, shade(G, 1.3)); // 正门
+    // 铜像被吊走以后正门露出来：画出门扇和亮着的门楣，免得像是基座上还立着一块黑东西
+    if (o.crane) { R(c, cx - 4, L.yB - 12, 8, 3, '#8a6438'); R(c, cx - 4, L.yB - 9, 8, 9, '#1c1612'); R(c, cx, L.yB - 9, 1, 9, '#0a0808'); }
     // 广场
     const gr = GROUND[tod] || GROUND.night;
     grad(c, 0, L.yB, w, h - L.yB, [shade(gr, 0.8), gr, shade(gr, 1.25)]);
@@ -752,12 +761,13 @@ function alexColumn(c, cx, yTop, yBase, tod) {
   const Br = tint('#3a3428', tod, night ? 0.25 : 0.05), Brl = shade(Br, 1.6);
   const Gr = tint('#9a6658', tod, night ? 0.2 : 0), Grl = shade(Gr, 1.2), Grd = shade(Gr, 0.7);
   const pTop = yBase - 20;
+  yTop = Math.round(yTop + (pTop - yTop) * 0.2); // 柱身高 25.6 米、底径 3.66 米，约 7:1——原来画得又细又高
   for (let y = yTop; y < pTop - 2; y++) {
-    const wd = y < yTop + (pTop - yTop) * 0.35 ? 5 : 6, x0 = cx - 3;
-    R(c, x0, y, wd, 1, S); P(c, x0, y, Sl); P(c, x0 + 1, y, Sl); P(c, x0 + wd - 1, y, Sd); if (wd > 5) P(c, x0 + wd - 2, y, Sd);
+    const f = (y - yTop) / (pTop - yTop), wd = f < 0.35 ? 8 : f < 0.7 ? 9 : 10, x0 = cx - (wd >> 1);
+    R(c, x0, y, wd, 1, S); P(c, x0, y, Sl); P(c, x0 + 1, y, Sl); P(c, x0 + 2, y, Sl); P(c, x0 + wd - 1, y, Sd); P(c, x0 + wd - 2, y, Sd); P(c, x0 + wd - 3, y, Sd);
   }
-  R(c, cx - 4, pTop - 3, 9, 2, Br); R(c, cx - 5, pTop - 1, 11, 1, Br);
-  R(c, cx - 4, yTop - 2, 9, 2, Br); R(c, cx - 3, yTop, 7, 1, Brl); R(c, cx - 5, yTop - 3, 11, 1, Br);
+  R(c, cx - 6, pTop - 3, 13, 2, Br); R(c, cx - 7, pTop - 1, 15, 1, Br);
+  R(c, cx - 6, yTop - 2, 13, 2, Br); R(c, cx - 5, yTop, 11, 1, Brl); R(c, cx - 7, yTop - 3, 15, 1, Br);
   R(c, cx - 2, yTop - 8, 5, 5, Br); R(c, cx - 1, yTop - 9, 3, 1, Br); P(c, cx - 2, yTop - 7, Brl);
   // 天使
   R(c, cx - 1, yTop - 15, 2, 6, Br); R(c, cx - 1, yTop - 17, 2, 2, Br);
@@ -870,7 +880,7 @@ function trolleybus(c, x0, yB, L, tod) {
   P(c, x0 + 40, top + 8, Wbd); P(c, x0 + 41, top + 9, Wbd); P(c, x0 + 39, top + 10, Wbd); P(c, x0 + 42, top + 11, Wbd);
   // 线路牌
   R(c, x0 + 1, top + 3, 9, 7, '#101010'); Hh.digits(c, x0 + 2, top + 4, '10', tint('#e0d080', tod, 0.4), 1);
-  R(c, x0 + 2, top + 17, L - 4, 3, Bl); R(c, x0 + 2, top + 21, L - 4, 1, Rd);
+  R(c, x0 + 2, top + 17, L - 4, 4, Bl); // 蓝白相间
   // 门
   [14, 46, 78].forEach(dx => { if (dx + 8 > L - 2) return; R(c, x0 + dx, top + 6, 8, 24, shade(g, 1.2)); R(c, x0 + dx + 4, top + 6, 1, 24, Wbd); R(c, x0 + dx, top + 6, 8, 1, Wbd); });
   R(c, x0, top + 28, L, 2, Wbd);

@@ -117,6 +117,7 @@ function digits(c, x, y, str, col, sc) {
 /* 旗帜：kind = 'tri' | 'rsfsr' | 'ussr'；t = 时间（秒），t=null 时静止 */
 function flag(c, x, y, kind, t, fw, fh) {
   fw = fw || 9; fh = fh || 6;
+  if (kind === 'tri') fh = Math.max(3, Math.round(fh / 3) * 3); // 三色旗的高度取 3 的倍数，三条色带才一样宽
   for (let i = 0; i < fw; i++) {
     const dy = t == null ? 0 : Math.round(Math.sin(t * 5 - i * 0.8) * (i / fw) * 1.3);
     for (let j = 0; j < fh; j++) {
@@ -211,7 +212,7 @@ function buildBase(cv, opts) {
   const key = JSON.stringify(opts) + '|' + cv.width + 'x' + cv.height;
   if (cache.has(key)) return cache.get(key);
   const off = document.createElement('canvas'); off.width = cv.width; off.height = cv.height;
-  const c = off.getContext('2d'); c.imageSmoothingEnabled = false;
+  const c = off.getContext('2d', { willReadFrequently: true }); c.imageSmoothingEnabled = false; // 底图只画一次，其间有几处要读回像素
   const sc = getScene(opts.n);
   try { sc.base(c, cv.width, cv.height, opts, H); } catch (e) { console.error('[art] base', opts.n, e); }
   if (cache.size > 40) cache.delete(cache.keys().next().value);
@@ -228,7 +229,7 @@ function unmount(cv) { mounted.delete(cv); }
 function draw(cv, t) {
   const m = mounted.get(cv); if (!m) return;
   const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
-  c.globalAlpha = 1; c.drawImage(m.base, 0, 0);
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.drawImage(m.base, 0, 0);
   if (m.sc.anim) { try { m.sc.anim(c, cv.width, cv.height, t, m.opts, H); } catch (e) { console.error('[art] anim', m.opts.n, e); m.sc = { base: m.sc.base }; } }
   c.globalAlpha = 1;
 }

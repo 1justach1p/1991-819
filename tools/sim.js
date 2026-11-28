@@ -17,7 +17,7 @@ function mulberry32(a) {
   };
 }
 let rng = mulberry32(1);
-Math.random = () => rng(); // data.js 里的 GK pressure 直接用了 Math.random
+Math.random = () => rng(); // 以防万一：引擎里的随机数现在都走 C.rand
 
 require(path.join(JS, 'data.js'));
 require(path.join(JS, 'data_gk.js'));

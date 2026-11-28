@@ -2,11 +2,11 @@ import React from 'react';
 import { AbsoluteFill, Easing, Img, staticFile, useCurrentFrame } from 'remotion';
 import { NoiseCanvas } from './FilmLook';
 
-/** 一台真实的苏联电视机（“电子 25TC-421D”的照片，Commons，CC BY 2.0），屏幕里放 children（按 1440×1080 的 4:3 画面排版）。
+/** 一台真实的苏联电视机（“Электроника 25ТЦ-421Д”的照片，Commons，CC BY 2.0），屏幕里放 children（按 1440×1080 的 4:3 画面排版）。
  *  push 从 0 到 1：镜头从整台电视越推越近，最后屏幕铺满画面，正好接上全屏的节目画面 */
 const IMG = { w: 1200, h: 829 };
 // 照片原本是歪着拍的，已在 scripts/prepare_assets.sh 里做透视校正，屏幕成为端正的长方形
-const SCREEN = { x: 220, y: 136, w: 521, h: 380, r: 30 }; // 屏幕在校正后照片里的位置（像素）
+const SCREEN = { x: 220, y: 136, w: 533, h: 380, r: 30 }; // 屏幕在校正后照片里的位置（像素）
 export const TVSet: React.FC<{ push: number; children: React.ReactNode }> = ({ push, children }) => {
   const f = useCurrentFrame();
   const e = Easing.in(Easing.cubic)(Math.max(0, Math.min(1, push)));

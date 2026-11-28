@@ -21,7 +21,7 @@ function getLay(def, w, h, o) {
   let L = LAY.get(lkey(w, h, o));
   if (!L) {
     const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    try { def.base(cv.getContext('2d'), w, h, o, AH); } catch (e) { /* ignore */ }
+    try { def.base(cv.getContext('2d', { willReadFrequently: true }), w, h, o, AH); } catch (e) { /* ignore */ }
     L = LAY.get(lkey(w, h, o));
   }
   return L;
@@ -79,6 +79,7 @@ function flagCols(kind, dim) {
 }
 function flagD(c, x, y, kind, t, fw, fh, dim) {
   const cs = flagCols(kind, dim || 1), hs = Math.max(1, Math.round(fw / 8));
+  if (kind === 'tri') fh = Math.max(3, Math.round(fh / 3) * 3); // 三条色带一样宽
   x = Math.round(x); y = Math.round(y);
   for (let i = 0; i < fw; i++) {
     const dy = t == null ? 0 : Math.round(Math.sin(t * 5 - i * 0.8) * (i / fw) * 1.3);
@@ -504,7 +505,7 @@ function tankBig(c, cx, yb, dir, s, tod, o) {
 /* ---------------- 街垒 ---------------- */
 function trolley(c, x, y, len, sc, tod) {
   const T = col => tint(col, tod);
-  const body = T('#b8ae96'), roof = T('#a49a84'), stripe = T('#8a3428'), glass = tod === 'night' ? '#0c1016' : T('#3a4450'), dk = T('#5a5446'), wheel = T('#141418');
+  const body = T('#c8ccc8'), roof = T('#aeb2ae'), stripe = T('#2a4a98'), glass =  /* 蓝白相间的车身，和隧道里那辆、和事件文字一致 */ tod === 'night' ? '#0c1016' : T('#3a4450'), dk = T('#5a5446'), wheel = T('#141418');
   const bh = Math.max(5, Math.round(9 * sc)), x0 = Math.round(x), yb = Math.round(y - 2 * sc);
   R(c, x0, yb - bh, len, bh, body); R(c, x0 + 1, yb - bh - 1, len - 2, 1, roof);
   const wy = yb - bh + Math.max(1, Math.round(2 * sc)), wh = Math.max(2, Math.round(3 * sc)), wp = Math.max(3, Math.round(5 * sc));
@@ -606,7 +607,8 @@ function animCommon(c, w, h, t, o, L) {
   if (L.smoke.length) drawSmoke(c, L, t);
   for (const f of L.flick) if (Math.sin(t * f.sp + f.ph) > 0.82) { R(c, f.x, f.y, f.w, f.h, f.a); R(c, f.x, f.y, f.w, 1, f.b); }
   for (const b of L.burn) { const v = Math.sin(t * 9 + b.ph) + Math.sin(t * 23 + b.ph * 3) * 0.5; R(c, b.x, b.y, 2, 2, v > 0.6 ? '#f8d050' : v > -0.3 ? '#f09030' : '#a03018'); }
-  if (L.pole) flagD(c, L.pole.x + 1, L.pole.y, o.flag || 'rsfsr', t, L.pole.w || 9, L.pole.h || 6, L.pdim || 1);
+  // 楼顶的旗：苏联和俄罗斯联邦（РСФСР）国旗的比例是 1:2，三色旗是 2:3
+  if (L.pole) { const tri = o.flag === 'tri'; flagD(c, L.pole.x + 1, L.pole.y, o.flag || 'rsfsr', t, tri ? L.pole.w || 9 : (L.pole.w ? L.pole.w + 2 : 12), L.pole.h || 6, L.pdim || 1); }
   if (L.water) {
     const W = L.water;
     c.fillStyle = W.col;
@@ -645,11 +647,11 @@ const WH = {
     const yG = Math.round(h * 0.7), BW = Math.round(w * (narrow ? 0.9 : 0.64)), cx = Math.round(w * (narrow ? 0.5 : 0.55));
     L.yH = yG; L.yG = yG;
     drawSky(c, w, yG + 1, tod, 7, { overcast: wet || o.smoke, clouds: wet ? 8 : 5 });
-    const sky0 = o.search ? c.getImageData(0, 0, w, yG) : null;
+    const sky0 = o.search && (tod === 'night' || tod === 'dusk') ? c.getImageData(0, 0, w, yG) : null; // 探照灯只在天黑以后亮
     skyline(c, w, yG, tod, 21, { hiX: Math.round(w * (narrow ? 0.13 : 0.1)), hiS: narrow ? 0.6 : 0.76, cmX: Math.round(w * (narrow ? 0.93 : 0.95)), cmS: narrow ? 0.55 : 0.7, lit: o.smoke ? 0.4 : 1 });
     ground(c, w, h, yG, tod, wet);
     const G = drawWH(c, cx, yG, BW, tod, o, L, 11);
-    if (narrow) { L.pole.w = 8; L.pole.h = 5; }
+    if (narrow && L.pole) { L.pole.w = 8; L.pole.h = 5; }
     L.fdim = FDIM[tod]; L.pdim = Math.min(1, FDIM[tod] + 0.2);
     const lv = clamp(o.crowd | 0, 0, 4), nt = clamp(o.tanks | 0, 0, 3);
     // 空场时：前景是莫斯科河与花岗岩护墙
@@ -682,6 +684,10 @@ const WH = {
     const FI = o.fires >= 2 ? [[-0.36, 22, 5], [0.31, 20, 5], [-0.06, 35, 6], [0.47, 30, 4]] : o.fires >= 1 ? [[-0.36, 22, 4], [0.31, 20, 4]] : [];
     for (const f of FI) { const F = { x: clamp(Math.round(cx + f[0] * BW), 8, w - 8), y: yG + f[1], sz: narrow ? Math.max(3, f[2] - 1) : f[2] }; L.fires.push(F); fireBase(c, F, tod); }
     const holes = L.fires.map(f => ({ x: f.x, y: f.y, r: f.sz * 1.8 }));
+    // 坦克、装甲车前面不站人：不然人多的时候（集会）它们整个被人群盖住
+    const TK = [{ x: -0.3, y: 31, d: 1 }, { x: 0.3, y: 33, d: -1 }, { x: 0.02, y: 45, d: 1 }];
+    const ts = narrow ? 0.34 : 0.42, nb = clamp(o.bmd | 0, 0, 3);
+    for (let i = 0; i < Math.max(nt, nb); i++) holes.push({ x: Math.round(cx + TK[i].x * BW), y: yG + TK[i].y, r: Math.round(45 * ts) + 3 });
     // 按深度排序的绘制操作
     const ops = [];
     const umb = wet ? 0.16 : 0, fl = o.flags ? 0.04 : lv >= 2 ? 0.012 : 0;
@@ -698,13 +704,17 @@ const WH = {
     if (o.barricade) {
       const yB = yG + 14, sc = narrow ? 0.75 : 0.9, gap = [G.cx - (G.PW >> 1) + 2, G.cx + (G.PW >> 1) - 2];
       const buses = narrow ? [[Math.round(w * 0.04), 30]] : [[Math.round(G.bx0 + G.WW * 0.2), 34], [Math.round(G.bx1 - G.WW * 2.6), 28]];
+      buses.forEach(b => holes.push({ x: b[0] + (b[1] >> 1), y: yB, r: (b[1] >> 1) + 2 })); // 路障里的无轨电车前面也留出来
       ops.push({ y: yB, f: () => barricade(c, 0, w, yB, sc, tod, 41, { gap, buses, flagsAt: o.flags || lv >= 2 ? [Math.round(G.bx0 + G.WW * 2.2), Math.round(G.bx1 - G.WW * 0.5)] : [], L }) });
     }
     if (tod !== 'day' || !o.barricade) {
       [G.bx0 - 6, G.px0 - 10, G.px1 + 10, G.bx1 + 6].forEach(x => { if (x > 2 && x < w - 2) ops.push({ y: yG + 9, f: () => lamp(c, x, yG + 9, 13, tod) }); });
     }
-    const TK = [{ x: -0.3, y: 31, d: 1 }, { x: 0.3, y: 33, d: -1 }, { x: 0.02, y: 45, d: 1 }];
-    const ts = narrow ? 0.34 : 0.42;
+    // bmd：空降兵的伞兵战车（列别德的那个营没有坦克），用步兵战车的侧影
+    for (let i = 0; i < nb; i++) {
+      const tk = TK[i], tx = Math.round(cx + tk.x * BW), ty = yG + tk.y;
+      ops.push({ y: ty, f: () => { if (AH.bmp) AH.bmp(c, tx, ty, tk.d, narrow ? 1.15 : 1.35, tint('#56623e', tod)); } });
+    }
     for (let i = 0; i < nt; i++) {
       const tk = TK[i], tx = Math.round(cx + tk.x * BW), ty = yG + tk.y;
       ops.push({ y: ty, f: () => { const R0 = tankBig(c, tx, ty, tk.d, ts, tod, {}); if (o.flags || o.flag === 'tri') L.flags.push({ x: R0.ax + 1, y: R0.ay, k: 'tri', w: 5, h: 3, ph: i }); } });

@@ -8,7 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="1991 · 八一九">
 <meta name="theme-color" content="#07070a">
-<meta name="description" content="回合制像素策略游戏：1991年8月19日—21日，莫斯科。你将领导白宫的保卫者。">
+<meta name="description" content="回合制像素策略游戏：1991年8月19日—21日，莫斯科。你可以领导白宫的保卫者，也可以扮演“国家紧急状态委员会”。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%230b0c10'/%3E%3Crect x='3' y='2' width='1' height='13' fill='%23958b76'/%3E%3Crect x='4' y='3' width='10' height='3' fill='%23dcd2bb'/%3E%3Crect x='4' y='6' width='10' height='3' fill='%234f7fc0'/%3E%3Crect x='4' y='9' width='10' height='3' fill='%23b8382e'/%3E%3C/svg%3E">
 <title>1991 · 八一九</title>
 <style>
 /* 字体随游戏一起分发（SIL Open Font License 1.1，见 fonts/ 目录下的许可证） */
@@ -19,24 +20,26 @@
 @font-face { font-family: 'Silkscreen'; font-style: normal; font-weight: 400; font-display: swap;
   src: url('fonts/Silkscreen-Regular.ttf') format('truetype'); }
 </style>
-<link rel="stylesheet" href="css/style.css?v=21">
+<link rel="stylesheet" href="css/style.css?v=22">
 </head>
 <body>
+<!-- 把安全区（刘海、Home 条）的尺寸变成可以用脚本读到的 padding，见 js/game.js 的 fit() -->
+<div id="safe-probe" style="position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)"></div>
 <div id="stage">
 
   <!-- 序章影片（可跳过；intro-video/ 用 Remotion 制作） -->
   <section id="s-film" class="screen">
-    <video id="film" playsinline preload="none" poster="intro/poster.jpg?v=11"></video>
+    <video id="film" playsinline preload="none"></video>
     <div class="film-gate" id="film-gate">
       <div class="fg-k">序章影片，约2分钟</div>
       <div class="fg-t">1991年8月，莫斯科</div>
       <div class="fg-btns">
-        <div class="btn sel" id="film-play">▶ 播放序章</div>
-        <div class="btn" id="film-skip0">跳过，进入游戏</div>
+        <div role="button" class="btn sel" id="film-play">▶ 播放序章</div>
+        <div role="button" class="btn" id="film-skip0">跳过，进入游戏</div>
       </div>
       <div class="fg-hint" id="film-hint">回车播放，Esc 跳过</div>
     </div>
-    <div class="film-skip hidden" id="film-skip">跳过 ▶▶<small>Esc</small></div>
+    <div role="button" class="film-skip hidden" id="film-skip">跳过 ▶▶<small>Esc</small></div>
   </section>
 
   <!-- 标题 -->
@@ -50,10 +53,10 @@
     </div>
     <div class="menu" id="title-menu"></div>
     <div class="topbtns">
-      <div class="tbtn" id="t-music">音乐：开</div>
-      <div class="tbtn" id="t-sfx">音效：开</div>
-      <div class="tbtn" id="t-full">全屏</div>
-      <div class="tbtn" id="t-crt">扫描线：开</div>
+      <div role="button" class="tbtn" id="t-music">音乐：开</div>
+      <div role="button" class="tbtn" id="t-sfx">音效：开</div>
+      <div role="button" class="tbtn" id="t-full">全屏</div>
+      <div role="button" class="tbtn" id="t-crt">扫描线：开</div>
     </div>
     <div class="title-foot">
       <div>回合制像素策略 · 原创同人作品</div>
@@ -67,6 +70,7 @@
     <div class="intro-shade"></div>
     <div class="intro-place" id="intro-place">莫斯科 · 1991</div>
     <div class="intro-text" id="intro-text"></div>
+    <div class="intro-skip" id="intro-skip" role="button">跳过 ▶▶</div>
     <div class="intro-hint" id="intro-hint"></div>
   </section>
 
@@ -115,11 +119,11 @@
     </div>
     <div class="bottombar">
       <div class="log" id="m-log" title="点击查看完整记录"></div>
-      <div class="bbtn hint hidden" id="b-hint">提示<small>H</small></div>
-      <div class="bbtn" id="b-menu">菜单<small>Esc</small></div>
-      <div class="bbtn" id="b-dec">总统令<small id="b-dec-n">D</small></div>
-      <div class="bbtn" id="b-chrono">纪年<small>C</small></div>
-      <div class="bbtn end" id="b-end">结束回合<small id="b-end-n">Enter</small></div>
+      <div role="button" class="bbtn hint hidden" id="b-hint">提示<small>H</small></div>
+      <div role="button" class="bbtn" id="b-menu">菜单<small>Esc</small></div>
+      <div role="button" class="bbtn" id="b-dec">总统令<small id="b-dec-n">D</small></div>
+      <div role="button" class="bbtn" id="b-chrono">纪年<small>C</small></div>
+      <div role="button" class="bbtn end" id="b-end">结束回合<small id="b-end-n">Enter</small></div>
     </div>
     <div class="toast hidden" id="toast"></div>
   </section>
@@ -137,11 +141,11 @@
       <div class="end-tags" id="end-tags"></div>
       <div class="end-epi hidden" id="end-epi"></div>
       <div class="end-btns">
-        <div class="btn primary hidden" id="e-epi">尾声 ▸</div>
-        <div class="btn" id="e-again">再来一次</div>
-        <div class="btn hidden" id="e-review">复盘</div>
-        <div class="btn" id="e-chrono">历史纪年</div>
-        <div class="btn" id="e-title">回到标题</div>
+        <div role="button" class="btn primary hidden" id="e-epi">尾声 ▸</div>
+        <div role="button" class="btn" id="e-again">再来一次</div>
+        <div role="button" class="btn hidden" id="e-review">复盘</div>
+        <div role="button" class="btn" id="e-chrono">历史纪年</div>
+        <div role="button" class="btn" id="e-title">回到标题</div>
       </div>
     </div>
   </section>
@@ -150,17 +154,17 @@
   <div class="scan"></div>
 </div>
 
-<script src="js/data.js?v=21"></script>
-<script src="js/data_gk.js?v=21"></script>
-<script src="js/data_epi.js?v=21"></script>
-<script src="js/core.js?v=21"></script>
-<script src="js/hints.js?v=21"></script>
-<script src="js/art.js?v=21"></script>
-<script src="js/art_wh.js?v=21"></script>
-<script src="js/art_city.js?v=21"></script>
-<script src="js/art_rooms.js?v=21"></script>
-<script src="js/art_faces_map.js?v=21"></script>
-<script src="js/audio.js?v=21"></script>
-<script src="js/game.js?v=21"></script>
+<script src="js/data.js?v=22"></script>
+<script src="js/data_gk.js?v=22"></script>
+<script src="js/data_epi.js?v=22"></script>
+<script src="js/core.js?v=22"></script>
+<script src="js/hints.js?v=22"></script>
+<script src="js/art.js?v=22"></script>
+<script src="js/art_wh.js?v=22"></script>
+<script src="js/art_city.js?v=22"></script>
+<script src="js/art_rooms.js?v=22"></script>
+<script src="js/art_faces_map.js?v=22"></script>
+<script src="js/audio.js?v=22"></script>
+<script src="js/game.js?v=22"></script>
 </body>
 </html>

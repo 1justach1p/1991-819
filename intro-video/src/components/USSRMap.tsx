@@ -85,7 +85,7 @@ const MapSvg: React.FC<MapProps & { f: number }> = ({ cam, fill, points = [], sh
             return (
               <text key={'n' + r.id} x={lx} y={ly} opacity={o} textAnchor="middle" style={{ paintOrder: 'stroke' }} stroke="rgba(236,228,206,0.7)" strokeWidth={3 * k}>
                 {lab.split('\n').map((s, i) => (
-                  <tspan key={i} x={lx} dy={i === 0 ? 0 : 26 * k} fontFamily={i === 0 ? SERIF : MONO} fontSize={(i === 0 ? 28 : 22) * k} fill={i === 0 ? PAPER.ink : PAPER.inkSoft}>
+                  <tspan key={i} x={lx} dy={i === 0 ? 0 : 26 * k} fontFamily={i === 0 ? SERIF : MONO} fontSize={(i === 0 ? 28 : 23) * k} fontWeight={i === 0 ? 400 : 700} fill={PAPER.ink}>
                     {s}
                   </tspan>
                 ))}

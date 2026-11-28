@@ -87,7 +87,8 @@ const SEATS: [string, number][] = [
 const PW = 1536, PH = 998; // 原图尺寸
 const Press: React.FC<{ at: number; name: number; dur: number }> = ({ at, name, dur }) => {
   const f = useCurrentFrame();
-  const flash = [6, 19, 23, 41, 58, 63, 80, 97, 101, 122, 140, 146].some((t) => f - at === t || f - at === t + 1) ? 0.45 + rnd(f) * 0.3 : 0;
+  // 闪光灯：整幅画面提亮，所以要弱、要稀——任意一秒内不超过两次，亮度变化控制在一成多（光敏安全）
+  const flash = [6, 23, 58, 80, 101, 140].some((t) => f - at === t || f - at === t + 1) ? 0.1 + rnd(f) * 0.06 : 0;
   // 照片按宽铺满：1920 宽时高 1248，上下各裁掉 84
   const sx = 1920 / PW;
   const offY = (PH * sx - 1080) / 2;
@@ -141,18 +142,21 @@ const PressCloseup: React.FC<{ from: number; dur: number }> = ({ from, dur }) =>
   const f = useCurrentFrame();
   const CW = 640, CH = 422; // 原图尺寸
   const sc = 1920 / CW;
-  const top = (1080 - CH * sc) / 2 + 40; // 稍微下移，让脸在画面中上部
-  const zoom = interpolate(f, [from, dur], [1.0, 1.1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.sin) });
+  // 先让脸在画面中上部，随后镜头向下摇，露出桌上的手（旁白：“镜头拍下了亚纳耶夫颤抖的双手”）
+  const tilt = interpolate(f, [from + 10, dur - 6], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.sin) });
+  const top0 = (1080 - CH * sc) / 2 + 40, top1 = 1080 - CH * sc; // 摇到底时画面下沿对齐照片下沿
+  const top = top0 + (top1 - top0) * tilt;
+  const zoom = interpolate(f, [from, dur], [1.0, 1.08], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.sin) });
   const tag = interpolate(f, [from + 6, from + 16], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const tagStyle: React.CSSProperties = { position: 'absolute', fontFamily: SANS, fontSize: 30, letterSpacing: 2, textShadow: '0 2px 8px #000, 0 0 2px #000', opacity: tag };
   return (
     <AbsoluteFill style={{ background: '#000', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, scale: String(zoom), transformOrigin: `${(480 / CW) * 100}% 35%` }}>
+      <div style={{ position: 'absolute', inset: 0, scale: String(zoom), transformOrigin: `${((480 - 150 * tilt) / CW) * 100}% ${35 + 45 * tilt}%` }}>
         <Img src={staticFile('photos/press_closeup_19aug.jpg')} style={{ position: 'absolute', left: 0, top, width: 1920, height: CH * sc, filter: 'grayscale(1) contrast(1.12) brightness(0.9)' }} />
         <div style={{ ...tagStyle, left: 90 * sc - 60, top: top + 300 * sc, color: C.white }}>普戈</div>
         <div style={{ ...tagStyle, left: 470 * sc - 80, top: top + 290 * sc, color: C.amber }}>亚纳耶夫</div>
       </div>
-      <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 60% 40%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.6) 100%)' }} />
+      <AbsoluteFill style={{ background: `radial-gradient(ellipse at ${60 - 12 * tilt}% ${40 + 22 * tilt}%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.6) 100%)` }} />
     </AbsoluteFill>
   );
 };
@@ -177,7 +181,7 @@ export const S5WhiteHouse: React.FC = () => {
         </Sequence>
         <Caption text="1991年8月19日，白宫前，叶利钦站上坦克" delay={4} top />
         <Sequence from={read - l9 + 2} layout="none">
-          <PersonCard photo="photos/yeltsin_waves.jpg" name="叶利钦" ru="Б. Н. ЕЛЬЦИН" role="俄罗斯联邦总统，6月刚刚当选" inAt={0} x={110} y={290} w={450} photoPos="35% 30%" />
+          <PersonCard photo="photos/yeltsin_waves.jpg" name="叶利钦" ru="Б. Н. ЕЛЬЦИН" role="俄罗斯总统，6月刚刚当选" inAt={0} x={110} y={290} w={450} photoPos="35% 30%" />
         </Sequence>
         <Sequence  layout="none">
           <Appeal at={appeal - l9 + 2} mark={mark - l9 + 2} />

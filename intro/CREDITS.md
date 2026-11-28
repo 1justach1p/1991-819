@@ -22,9 +22,9 @@
 | 电视机（播音员与《天鹅湖》两段） | [Тешевицы, Электроника 25тц (10623490335).jpg](https://commons.wikimedia.org/wiki/File:%D0%A2%D0%B5%D1%88%D0%B5%D0%B2%D0%B8%D1%86%D1%8B,_%D0%AD%D0%BB%D0%B5%D0%BA%D1%82%D1%80%D0%BE%D0%BD%D0%B8%D0%BA%D0%B0_25%D1%82%D1%86_(10623490335).jpg) | Vasilyev Serge | CC BY 2.0 |
 | 降旗记录书（1991年12月25日，原载《历史学家》2021年第12期） | [Акт спуска флага СССР над Кремлем и поднятии флага России 25 декабря 2021 года.jpg](https://commons.wikimedia.org/wiki/File:Акт_спуска_флага_СССР_над_Кремлем_и_поднятии_флага_России_25_декабря_2021_года.jpg) | 官方文件 | Public domain（PD-RU-exempt） |
 | 背景音乐：柴可夫斯基《第六交响曲“悲怆”》第一乐章开头、第四乐章开头 | [Tchaikovsky, Symphony No. 6 In B Minor, Op. 74, 'Pathetique' - I. Adagio, Allegro Non Troppo.ogg](https://commons.wikimedia.org/wiki/File:Tchaikovsky,_Symphony_No._6_In_B_Minor,_Op._74,_%27Pathetique%27_-_I._Adagio,_Allegro_Non_Troppo.ogg)、[Tchaikovsky, Symphony No. 6 in B minor, Op. 74, 'Pathetique' - IV. Finale Adagio lamentoso.ogg](https://commons.wikimedia.org/wiki/File:Tchaikovsky,_Symphony_No._6_in_B_minor,_Op._74,_%27Pathetique%27_-_IV._Finale_Adagio_lamentoso.ogg) | Musopen | 公有领域 |
-| 柴可夫斯基《天鹅湖》第10号 Scène（历史录音） | [Tchaikovsky Swan Lake Op.20 No.10. Scène.ogg](https://commons.wikimedia.org/wiki/File:Tchaikovsky_Swan_Lake_Op.20_No.10._Sc%C3%A8ne.ogg) | Pyotr Ilyich Tchaikovsky | Public domain |
+| 柴可夫斯基《天鹅湖》第10号 Scène（历史录音） | [Tchaikovsky Swan Lake Op.20 No.10. Scène.ogg](https://commons.wikimedia.org/wiki/File:Tchaikovsky_Swan_Lake_Op.20_No.10._Sc%C3%A8ne.ogg) | 伦敦爱乐乐团，约翰·巴比罗利指挥（HMV，1933年录音；CHARM 数字化） | Public domain |
 
-使用了 CC BY-SA 授权的照片，因此本影片作为改编作品，按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供。
+使用了 CC BY-SA 授权的照片，因此影片里由本项目制作的部分（剪辑、文字、动画、旁白）作为改编作品，按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 提供；各段素材仍按上表各自的授权。标为“项目作者提供”的素材和取自 Seventeen Moments 的录像不在此列，见文末的注。
 照片均做了调色、裁切与推拉镜头处理。
 录像里保留了少量同期声（福罗斯录像、《时间》节目播音员、Seventeen Moments 的几段录像和美联社的隧道夜景），音量压得很低；带英语解说的段落不用原声。
 

@@ -42,11 +42,12 @@ C.DIFFS = {
   normal: { n: '普通', d: '本来的平衡。', orders: 3, ai: 0, luck: 0, drift: 0, start: 0 },
   hard:   { n: '困难', d: '对手更强硬，运气不站在你这边。', orders: 3, ai: 0, luck: -10, drift: -1.0, start: -1 },
 };
-C.dif = s => C.DIFFS[(s && s.diff) || 'normal'] || C.DIFFS.normal;
+const hasDiff = d => Object.prototype.hasOwnProperty.call(C.DIFFS, d);
+C.dif = s => (s && hasDiff(s.diff) ? C.DIFFS[s.diff] : C.DIFFS.normal);
 
 C.newState = function (side, diff) {
   const s = {
-    diff: C.DIFFS[diff] ? diff : 'normal',
+    diff: hasDiff(diff) ? diff : 'normal',
     side: side === 'gk' ? 'gk' : 'wh',
     turn: 0, orders: D.ORDERS,
     leg: 50, crowd: 0, def: 6, tanks: 0, voice: 10, army: 20, res: 80, storm: 10, sep: 10, hard: 0,
@@ -74,6 +75,7 @@ C.norm = function (s) {
   s.crowd = clamp(Math.round(s.crowd / 10) * 10, 0, 250000);
   s.orders = Math.max(0, s.orders);
   if (s.crowd > s.peak) s.peak = s.crowd;
+  if (s.tanks > (s.peakTanks || 0)) s.peakTanks = s.tanks;
 };
 
 const resolve = (s, e) => (typeof e === 'function' ? e(s) : e) || {};
@@ -112,9 +114,12 @@ C.apply = function (s, e0) {
   return out;
 };
 
-const fmtN = n => (Math.abs(n) >= 1000 ? (n / 1000).toFixed(n % 1000 ? 1 : 0).replace('.0', '') + 'k' : '' + n);
+const fmtN = n => { const a = Math.abs(n); return (n < 0 ? '-' : '') + (a >= 10000 ? (a / 10000).toFixed(1).replace(/\.0$/, '') + '万' : '' + a); };
 C.fmtN = fmtN;
-const sgn = (v, k) => (v > 0 ? '+' : '−') + (k === 'crowd' ? fmtN(Math.abs(v)) : Math.abs(v));
+const sgn = (v, k) => (v > 0 ? '+' : '-') + (k === 'crowd' ? fmtN(Math.abs(v)) : Math.abs(v));
+/* 数值在界面上的名字：委员会一方看的是白宫的数值，名字前加“白宫” */
+const GK_NAMES = { leg: '白宫合法性', crowd: '白宫前群众', def: '白宫工事', voice: '白宫舆论' };
+C.statName = (s, k) => (C.isGK(s) && GK_NAMES[k]) || (D.STATS[k] ? D.STATS[k].n : k);
 
 /* 效果预览标签：c = g(好) / b(坏) / n(中性) / w(胜利) */
 C.chips = function (s, e0) {
@@ -122,8 +127,8 @@ C.chips = function (s, e0) {
   const gc = (v, g) => (v * g > 0 ? 'g' : 'b');
   for (const k in e) {
     const v = e[k];
-    if (k in D.STATS) { if (v) out.push({ t: D.STATS[k].n + ' ' + sgn(v, k), c: gc(v, C.good(s, k)) }); }
-    else if (k === 'crowdPct') out.push({ t: '群众 ' + (v > 0 ? '+' : '−') + Math.abs(v) + '%', c: gc(v, C.good(s, 'crowd')) });
+    if (k in D.STATS) { if (v) out.push({ t: C.statName(s, k) + ' ' + sgn(v, k), c: gc(v, C.good(s, k)) }); }
+    else if (k === 'crowdPct') out.push({ t: C.statName(s, 'crowd') + ' ' + (v > 0 ? '+' : '-') + Math.abs(v) + '%', c: gc(v, C.good(s, 'crowd')) });
     else if (k === 'loc') for (const id in v) out.push({ t: C.loc(id).n + ' ' + sgn(v[id]), c: gc(v[id], C.locGood(s)) });
     else if (k === 'flag') [].concat(v).forEach(f => { if (D.FLAGS[f]) out.push({ t: D.FLAGS[f], c: 'n' }); });
     else if (k === 'unflag') [].concat(v).forEach(f => { if (f === 'echoOff') out.push({ t: '电台恢复', c: C.isGK(s) ? 'b' : 'g' }); });
@@ -139,7 +144,7 @@ C.changeChips = function (ch, s) {
   return ch.filter(x => x.v && (!x.ep || M[x.ep])).map(x => x.loc
     ? { t: C.loc(x.loc).n + ' ' + sgn(x.v), c: x.v * C.locGood(s) > 0 ? 'g' : 'b' }
     : x.ep ? { t: M[x.ep].n + ' ' + sgn(x.v), c: x.v * M[x.ep].good > 0 ? 'g' : 'b' }
-    : { t: D.STATS[x.k].n + ' ' + sgn(x.v, x.k), c: x.v * C.good(s, x.k) > 0 ? 'g' : 'b' });
+    : { t: C.statName(s, x.k) + ' ' + sgn(x.v, x.k), c: x.v * C.good(s, x.k) > 0 ? 'g' : 'b' });
 };
 
 C.log = function (s, t, c) { s.log.push({ turn: s.turn, t, c: c || '' }); if (s.log.length > 80) s.log.shift(); };
@@ -153,7 +158,7 @@ C.actStatus = function (s, l, a) {
     const n = s.cd[k] - s.turn;
     return { ok: false, why: n === 1 && !a.cd ? '本回合已执行' : '冷却中 · 还需 ' + n + ' 回合', cool: true };
   }
-  if (a.req && !a.req(s)) return { ok: false, why: a.rq || '条件不足' };
+  if (a.req && !a.req(s)) return { ok: false, why: (typeof a.rq === 'function' ? a.rq(s) : a.rq) || '条件不足' };
   if (s.orders <= 0) return { ok: false, why: '本回合没有指令了', noorders: true };
   return { ok: true };
 };
@@ -171,6 +176,7 @@ C.runAct = function (s, a, key, label) {
     const ch = C.apply(s, a.eff);
     r = { ok: true, text: a.r, ch };
   }
+  if (typeof r.text === 'function') r.text = r.text(s);
   C.log(s, label + (a.chance ? (r.ok ? '（成功）' : '（失败）') : ''), r.ok ? '' : 'bad');
   return r;
 };
@@ -178,7 +184,7 @@ C.doAct = (s, l, a) => C.runAct(s, a, C.actKey(l, a), l.n + '：' + a.n);
 
 C.decStatus = function (s, d) {
   if (s.dec[d.id]) return { ok: false, why: '已签署', done: true };
-  if (d.req && !d.req(s)) return { ok: false, why: d.rq };
+  if (d.req && !d.req(s)) return { ok: false, why: typeof d.rq === 'function' ? d.rq(s) : d.rq };
   if (s.orders <= 0) return { ok: false, why: '本回合没有指令了', noorders: true };
   return { ok: true };
 };
@@ -201,6 +207,9 @@ C.dfn = function (s) {
   return Math.round(s.def * 0.3 + Math.min(s.crowd, 150000) / 6000 + s.tanks * 0.6 + (s.f.kobets ? 8 : 0));
 };
 C.REFUSE = 20;
+/* 假如 eff 生效之后的局面（不改动 s）；atkAfter：那时的进攻力量 */
+C.after = (s, eff) => { const c = JSON.parse(JSON.stringify(s)); C.apply(c, eff); return c; };
+C.atkAfter = (s, eff) => C.atk(C.after(s, eff));
 /* 难度带来的“防守方运气”：白宫一方时偏向防守，委员会一方时偏向进攻 */
 C.defLuck = s => C.dif(s).luck * (C.isGK(s) ? -1 : 1);
 
@@ -208,6 +217,8 @@ C.defLuck = s => C.dif(s).luck * (C.isGK(s) ? -1 : 1);
 C.startTurn = function (s) {
   s.prev = { leg: s.leg, crowd: s.crowd, def: s.def, tanks: s.tanks, voice: s.voice, army: s.army, res: s.res, storm: s.storm };
   s.orders = C.dif(s).orders;
+  s.needStart = false;
+  delete s.f.noThunder; delete s.f.goThunder;
   const q = [];
   // recheck 的事件在显示时才判断条件（同回合前面的事件可能改变局势）
   C.events(s).filter(e => e.turn === s.turn && !s.seen[e.id] && (!e.cond || e.recheck || e.cond(s))).forEach(e => q.push(e.id));
@@ -265,6 +276,7 @@ C.holdChance = function (s) {
 C.thunder = function (s) {
   const forced = !!(s.thForced || s.pendingAssault);
   s.assaultDone = true; s.pendingAssault = false; s.thForced = false;
+  s.thTurn = s.turn;
   const a = C.atk(s), d = C.dfn(s), roll = d + C.defLuck(s) + Math.floor(C.rand() * 71) - 35; // 巷战的运气：±35，难度会让它偏向玩家
   s.th = { a, d };
   // 委员会一方可以在 03:00 亲自决定：取消（noThunder）或不论准备如何都执行（goThunder）
@@ -275,6 +287,15 @@ C.thunder = function (s) {
   if (C.isGK(s) && GKS() && GKS().special && GKS().special['g_' + id]) return 'g_' + id;
   return id;
 };
+/* 强攻不一定发生在凌晨三点：夜里强攻准备满了会提前，最后一回合之后还可能再来一次 */
+C.thClock = s => (s.thTurn == null || s.thTurn === 14 ? '03:00' : s.thTurn >= D.TURNS.length ? '深夜' : D.TURNS[s.thTurn].h);
+C.thWhen = function (s) {
+  const t = s.thTurn;
+  if (t == null || t === 14) return '8月21日凌晨三点';
+  if (t >= D.TURNS.length) return '8月21日深夜';
+  const T = D.TURNS[t];
+  return '8月' + T.d + '日' + ({ '00:00': '午夜', '03:00': '凌晨三点', '06:00': '清晨', '21:00': '夜里' }[T.h] || ' ' + T.h);
+};
 const thNote = '原定于8月21日凌晨3时的强攻没有发生。“阿尔法”的军官们要求书面命令，卡尔普欣只有口头命令；军官们认为强攻必然造成大规模流血，拒绝参加，“信号旗”也拒绝了。据检察官的调查，隧道里死了人之后，亚佐夫命令阿恰洛夫：停止。至于正式的强攻命令是否下达过，至今仍有争议。';
 C.SPECIAL = {
   th_quiet: { id: 'th_quiet', scene: { n: 'wh', crowd: 3, fires: 1, barricade: 1, rain: 1 }, place: ['白宫', '03:00'],
@@ -284,20 +305,21 @@ C.SPECIAL = {
     choices: [{ t: '天快亮了', eff: { leg: 2 }, r: '东边的天空开始发白。' }], note: thNote },
   th_refused: { id: 'th_refused', scene: { n: 'lubyanka', tod: 'night' }, place: ['卢比扬卡', '03:00'],
     title: '没有人执行的命令', sub: '“雷霆”取消了',
-    text: s => ['阿尔法的军官们开了一个会，结论只有一个字：不。信号旗的指挥员也拒绝了。',
+    text: s => ['“阿尔法”的军官们开了一个会，结论只有一个字：不。“信号旗”的指挥员也拒绝了。',
       '克留奇科夫一遍遍地打电话，电话那头只有沉默。', '（进攻力量 ' + s.th.a + '，低于执行门槛 ' + C.REFUSE + '）'],
     pre: { res: -20, storm: -60 },
     choices: [{ t: '天亮了', eff: { leg: 4 }, r: '白宫的灯一夜没关。' }], note: thNote },
   th_repelled: { id: 'th_repelled', scene: { n: 'wh', crowd: 3, fires: 2, barricade: 1, tanks: 2, search: 1, rain: 1 }, place: ['白宫', '03:00'],
     title: '街垒', sub: '强攻被挡住了',
-    text: s => ['凌晨，装甲车冲向街垒。燃烧瓶、无轨电车、手拉手的人墙，还有调转了炮口的坦克。',
+    text: s => ['装甲车冲向街垒。燃烧瓶、无轨电车、手拉手的人墙，还有调转了炮口的坦克。',
       '进攻在第一道防线前停了下来。代价是鲜血。', '（进攻力量 ' + s.th.a + '，防御力量 ' + s.th.d + ' + 运气）'],
     pre: { res: -25, storm: -70, leg: 8, flag: 'assaultBlood', sep: 15 },
     choices: [{ t: '天亮了', eff: {}, r: '委员会再也找不到第二支愿意开枪的部队了。' }],
     note: '在真实的历史上，强攻没有发生。在这个版本里，有人执行了命令。' },
   th_fallen: { id: 'th_fallen', scene: { n: 'wh', crowd: 1, fires: 2, tanks: 3, search: 1, rain: 1, flag: 'ussr' }, place: ['白宫', '03:00'],
     title: '雷霆', sub: '强攻开始了',
-    text: s => ['凌晨，坦克和工程车推开了街垒，特警在人群中楔开通道，“阿尔法”冲进了大楼。',
+    pre: { flag: 'assaultBlood' },
+    text: s => ['坦克和工程车推开了街垒，特警在人群中楔开通道，“阿尔法”冲进了大楼。',
       '防线一道接一道被突破。', '（进攻力量 ' + s.th.a + '，防御力量 ' + s.th.d + ' + 运气）'],
     choices: [{ t: '……', eff: { lose: 'lose_storm' }, r: '天亮之前，一切都结束了。' }],
     note: '在真实的历史上，强攻没有发生。在这个版本里，有人执行了命令。' },
@@ -401,12 +423,15 @@ C.endTurn = function (s) {
     }
   }
   out.forEach(o => C.log(s, o.t, o.c));
+  s.needStart = !C.over(s);
   return out;
 };
+/* 读档之后：存档如果停在“回合已经结束、新回合还没开始”，把新回合补上（否则这一回合的事件和强攻会被跳过） */
+C.resume = function (s) { if (s.needStart && !C.over(s) && !(s.ep && !s.ep.end)) C.startTurn(s); };
 
 /* 胜利原因：强攻结果也会带来胜利 */
 C.afterQueue = function (s) {
-  if (s.win || s.lose) return;
+  if (C.over(s)) return;
   if (s.turn >= D.TURNS.length) {
     s.win = s.lastTh === 'th_refused' ? 'refused' : s.lastTh === 'th_repelled' ? 'repelled' : 'held';
     s.winTurn = s.turn;
@@ -471,14 +496,14 @@ C.epiFinish = s => { if (!s.ep.end) s.ep.end = C.epiDef(s).pick(s); };
 C.tags = function (s) {
   const t = [];
   if (C.isGK(s)) {
-    const won = !!(s.gkEnd || s.lose);
-    if (s.gkEnd === 'arrest') t.push(['别墅', '叶利钦没能离开阿尔汉格尔斯克耶。']);
+    const won = !!((s.gkEnd && s.gkEnd !== 'junta') || s.lose); // 强硬派自己动手的政变不算“得手”
+    if (s.gkEnd === 'arrest') t.push(s.turn <= 1 ? ['别墅', '叶利钦没能离开阿尔汉格尔斯科耶。'] : ['逮捕', '“阿尔法”把叶利钦从白宫带走了。']);
     if (won && !s.f.blood && !s.f.assaultBlood && s.lastTh !== 'th_fallen') t.push(['没有开枪', '政变得手，街上没有流血。']);
     if (s.f.blood) t.push(['隧道里的三个人', '科马尔、乌索夫、克里切夫斯基。']);
     if (s.lastTh === 'th_fallen') t.push(['雷霆', '白宫是被强攻拿下的。']);
-    if (s.lastTh === 'th_refused') t.push(['没有人执行的命令', '阿尔法拒绝了你。']);
+    if (s.lastTh === 'th_refused') t.push(['没有人执行的命令', '“阿尔法”拒绝了你。']);
     if (won && s.peak < 40000) t.push(['空旷的广场', '白宫前的人群从未超过四万。']);
-    if (s.tanks === 0) t.push(['坦克都在', '没有一辆坦克倒向白宫。']);
+    if (!s.peakTanks && s.tanks === 0) t.push(['坦克都在', '没有一辆坦克倒向白宫。']);
     if (s.f.wire) t.push(['密电', '书记处让全国的党委动了起来。']);
     if (s.f.soyuz) t.push(['“联盟”', '强硬派议员站在了你们一边。']);
     return t;
@@ -489,7 +514,7 @@ C.tags = function (s) {
     if (s.f.assaultBlood) t.push(['街垒之战', '强攻发生了，并被击退。']);
     if (s.winTurn != null && s.winTurn <= 12) t.push(['提前瓦解', '委员会没能撑到第三天。']);
   }
-  if (s.f.tankSpeech) t.push(['一一〇号坦克', '你站上了那辆坦克。']);
+  if (s.f.tankSpeech) t.push(['一一〇号坦克', '叶利钦站上了那辆坦克。']);
   if (s.tanks >= 8) t.push(['调转的炮口', '至少八辆坦克站在了白宫一边。']);
   if (s.loc.leningrad > 30) t.push(['两座城市', '列宁格勒也站了起来。']);
   if (s.peak >= 100000) t.push(['十万人', '白宫前的人群超过了十万。']);

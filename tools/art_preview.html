@@ -25,14 +25,15 @@ const SPECS = [
   {n:'wh',tod:'day',crowd:4,flags:1,tanks:1,barricade:1},
   {n:'wh',tod:'dawn',crowd:4,flags:1,flag:'tri',tanks:1},
   {n:'wh',tod:'night',crowd:0,tanks:3,flag:'ussr',smoke:1},
+  {n:'wh',tod:'night',crowd:2,bmd:2},{n:'wh',tod:'day',crowd:2,search:1},
   {n:'tank',tod:'day'},{n:'tank',tod:'day',defect:1},
-  {n:'street',tod:'day'},{n:'street',tod:'dawn',leaving:1},
+  {n:'street',tod:'day'},{n:'street',tod:'dawn',leaving:1},{n:'street',tod:'day',plain:1},{n:'street',tod:'day',halt:1},
   {n:'kremlin',tod:'night'},{n:'kremlin',tod:'day'},
   {n:'lubyanka',tod:'night'},{n:'lubyanka',tod:'night',crane:1},
   {n:'leningrad',tod:'day'},{n:'leningrad',tod:'day',empty:1},
   {n:'tunnel',tod:'night'},
   {n:'tv',tod:'dawn'},{n:'tv',tod:'night',news:1},
-  {n:'press',tod:'dusk'},{n:'phone',tod:'night'},{n:'radio',tod:'day'},{n:'mod',tod:'day'},
+  {n:'press',tod:'dusk'},{n:'phone',tod:'night'},{n:'phone',tod:'day'},{n:'phone',tod:'dusk'},{n:'radio',tod:'day'},{n:'mod',tod:'day'},
   {n:'dacha',tod:'dawn'},{n:'foros',tod:'day'},{n:'foros',tod:'dusk'},
 ];
 function sec(t){ const h=document.createElement('h2'); h.textContent=t; out.appendChild(h); const r=document.createElement('div'); r.className='row'; out.appendChild(r); return r; }

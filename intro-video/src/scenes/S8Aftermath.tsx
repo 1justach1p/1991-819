@@ -10,20 +10,20 @@ const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
 // 宣布独立的先后（立陶宛、格鲁吉亚在政变之前）
 const ORDER: [string, string][] = [
-  ['lt', '1990.3.11'],
-  ['ge', '1991.4.9'],
-  ['ee', '8.20'],
-  ['lv', '8.21'],
-  ['ua', '8.24'],
-  ['by', '8.25'],
-  ['md', '8.27'],
-  ['az', '8.30'],
-  ['kg', '8.31'],
-  ['uz', '8.31'],
-  ['tj', '9.9'],
-  ['am', '9.23'],
-  ['tm', '10.27'],
-  ['kz', '12.16'],
+  ['lt', '1990.03.11'],
+  ['ge', '1991.04.09'],
+  ['ee', '1991.08.20'],
+  ['lv', '1991.08.21'],
+  ['ua', '1991.08.24'],
+  ['by', '1991.08.25'],
+  ['md', '1991.08.27'],
+  ['az', '1991.08.30'],
+  ['kg', '1991.08.31'],
+  ['uz', '1991.08.31'],
+  ['tj', '1991.09.09'],
+  ['am', '1991.09.23'],
+  ['tm', '1991.10.27'],
+  ['kz', '1991.12.16'],
 ];
 // 宣布独立后，在印刷地图上换成各自的颜色（政区图常见的浅色）
 const COLORS: Record<string, string> = {
@@ -73,7 +73,7 @@ export const S8Aftermath: React.FC = () => {
   const dur = sceneDur('aftermath');
   const l17 = lineAt('l17');
   const flag = chunkAt('l17', 1) - 4;
-  const t0 = l17 + 4, step = (flag - 24 - t0) / ORDER.length;
+  const t0 = l17 + 2, step = (flag - 46 - t0) / ORDER.length; // 出齐之后停一秒半再切到降旗
   const revealAt = (id: string) => {
     const i = ORDER.findIndex((o) => o[0] === id);
     return i < 0 ? Infinity : t0 + i * step;
@@ -91,15 +91,15 @@ export const S8Aftermath: React.FC = () => {
             return p > 0.5 ? COLORS[id] ?? PAPER.land : PAPER.ussr;
           }}
           showNames={(id) => (id === 'ru' ? 0 : interpolate(f, [revealAt(id), revealAt(id) + 6], [0, 1], clamp))}
-          labelOffset={{ ee: [60, -30], lv: [95, 2], lt: [-70, 18], by: [10, 20], md: [-50, 4], ua: [0, -10], ge: [-60, -16], am: [-70, 30], az: [55, 18], tm: [-80, 10], uz: [40, 30], kg: [70, 0], tj: [-5, 30], kz: [0, -20] }}
-          focus={{ x: 900, y: 560, rx: 1050, ry: 640, p: 0.85 }}
+          labelOffset={{ ee: [60, -42], lv: [104, 14], lt: [-70, 18], by: [30, 6], md: [-84, 14], ua: [12, 20], ge: [-60, -16], am: [-70, 30], az: [55, 18], tm: [-80, 10], uz: [40, 30], kg: [70, 0], tj: [-5, 52], kz: [0, -20] }} // 日期写全之后变长，几处挪开；塔吉克斯坦放到字幕下面
+          focus={{ x: 930, y: 560, rx: 1500, ry: 900, p: 0.6 }}
           overlay={
-            <div style={{ position: 'absolute', right: 150, bottom: 250, fontFamily: SERIF, fontSize: 24, lineHeight: 1.5, color: PAPER.ink, textAlign: 'right', opacity: 0.85 }}>
+            <div style={{ position: 'absolute', right: 262, bottom: 262, fontFamily: SERIF, fontSize: 24, lineHeight: 1.5, color: PAPER.ink, textAlign: 'right', opacity: 0.9 }}>
               各加盟共和国宣布独立的日期
               <br />
               立陶宛、格鲁吉亚早在政变前
               <br />
-              白俄罗斯 8.25：主权宣言获得宪法效力
+              白俄罗斯：主权宣言获得宪法效力
             </div>
           }
           labelFor={(r) => {

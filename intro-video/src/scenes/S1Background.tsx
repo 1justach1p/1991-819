@@ -70,7 +70,7 @@ export const S1Background: React.FC = () => {
       <Sequence from={l2 - 3}>
         <ArchiveClip
           src="video/kremlin_hall.mp4"
-          trimBefore={150}
+          trimBefore={165} // 素材第 150—156 帧是黑场，从它后面开始
           dur={dur - l2}
           filter={archiveFilter(0.15, 0.55, 1.35, 0.1)}
           kb={{ scale: [1.1, 1.35], y: [0, 3] }}

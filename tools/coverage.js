@@ -16,7 +16,9 @@ for (const st of ['random', 'greedy', 'lazy']) {
     for (const id in g.s.seen) evSeen[id] = (evSeen[id] || 0) + 1;
     for (const k in g.acts) used[k] = (used[k] || 0) + 1;
     // 委员会一方：委员会赢 = s.lose / s.gkEnd（结局 id），委员会输 = s.win
-    const e = GK ? (g.s.win ? 'lose:' + g.s.win : g.s.lose || g.s.gkEnd ? 'win:' + C.endingId(g.s) : 'none')
+    // 分道扬镳两边都输；军政府（强硬派接管）对委员会一方也不算赢
+    const id = C.endingId(g.s);
+    const e = g.s.split ? 'split' : GK ? (g.s.win ? 'lose:' + g.s.win : g.s.lose || g.s.gkEnd ? (id === 'junta' ? 'junta' : 'win:' + id) : 'none')
       : g.s.win ? 'win:' + g.s.win : g.s.lose || 'none';
     endings[e] = (endings[e] || 0) + 1;
   }
@@ -31,7 +33,8 @@ console.log('actions never available:', allAct.filter(k => !avail[k]).join(', ')
 console.log('actions never used by any strategy:', allAct.filter(k => !used[k]).join(', ') || 'none');
 console.log('endings reached (all strategies):', Object.entries(endings).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + v).join(', '));
 if (GK) {
-  const wins = Object.keys(D.GKS.endings).filter(k => k !== 'lose'), losses = ['collapse', 'held', 'refused', 'repelled'];
+  const wins = Object.keys(D.GKS.endings).filter(k => !['lose', 'junta', 'split'].includes(k)), losses = ['collapse', 'held', 'refused', 'repelled'];
+  console.log('hidden non-wins reached: junta ' + (endings.junta || 0) + ', split ' + (endings.split || 0));
   console.log('committee wins never reached:', wins.filter(w => !endings['win:' + w]).join(', ') || 'none');
   console.log('committee losses never reached:', losses.filter(w => !endings['lose:' + w]).join(', ') || 'none');
 } else {

@@ -13,29 +13,64 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&am
 const num = n => Math.round(n).toLocaleString('en-US');
 const chipsHTML = arr => arr.map(c => '<span class="' + (c.c === 'w' ? 'pct' : c.c) + '">' + esc(c.t) + '</span>').join('');
 
-let S = null, screen = null;
+let S = null, screen = null; // 注意：这个 screen 是当前画面的 id，浏览器的屏幕对象要写 window.screen
 
 /* ---------- 缩放 ---------- */
-const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+const COARSE = matchMedia('(pointer: coarse)').matches;      // 主要指针是手指（手机、平板）
+const TOUCH = COARSE || 'ontouchstart' in window;            // 有触摸屏（含带触摸屏的笔记本）：只用来换提示文字
+// 安全区（刘海、圆角、底部的 Home 条）：index.html 里的 #safe-probe 把 env(safe-area-inset-*) 变成可以读的 padding
+function safeInsets() {
+  const p = $('safe-probe');
+  if (!p) return { t: 0, r: 0, b: 0, l: 0 };
+  const cs = getComputedStyle(p), n = v => parseFloat(v) || 0;
+  return { t: n(cs.paddingTop), r: n(cs.paddingRight), b: n(cs.paddingBottom), l: n(cs.paddingLeft) };
+}
 function fit() {
   const vv = window.visualViewport;
   const vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
-  const portrait = TOUCH && vh > vw * 1.05;
-  const k = portrait ? Math.min(vh / 1280, vw / 720) : Math.min(vw / 1280, vh / 720);
-  $('stage').style.transform = (portrait ? 'rotate(90deg) ' : '') + 'scale(' + k + ')';
+  const si = safeInsets();
+  const aw = Math.max(80, vw - si.l - si.r), ah = Math.max(80, vh - si.t - si.b);
+  const portrait = COARSE && ah > aw * 1.05; // 带触摸屏的电脑窗口竖长时不旋转
+  const k = portrait ? Math.min(ah / 1280, aw / 720) : Math.min(aw / 1280, ah / 720);
+  $('stage').style.transform = 'translate(' + (si.l - si.r) / 2 + 'px,' + (si.t - si.b) / 2 + 'px) ' + (portrait ? 'rotate(90deg) ' : '') + 'scale(' + k + ')';
   document.body.classList.toggle('portrait', portrait);
 }
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 120));
 if (window.visualViewport) visualViewport.addEventListener('resize', fit);
 fit();
 if (TOUCH) document.body.classList.add('touch');
-function show(id) { document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id)); screen = id; }
+/* 换画面、开弹窗之后的一小段时间里不接受点击：双击的第二下不会落到新出现的按钮或选项上 */
+let lockUntil = 0;
+const lockInput = ms => { lockUntil = performance.now() + (ms || 280); };
+document.addEventListener('click', e => { if (performance.now() < lockUntil) { e.stopPropagation(); e.preventDefault(); } }, true);
+function show(id) { document.querySelectorAll('.screen').forEach(e => e.classList.toggle('on', e.id === id)); screen = id; lockInput(); }
 
 /* ---------- 存档 / 纪年 ---------- */
-const save = () => { if (S) try { localStorage.setItem('819_save', JSON.stringify(S)); } catch (e) {} };
-const load = () => { try { const j = localStorage.getItem('819_save'); return j ? JSON.parse(j) : null; } catch (e) { return null; } };
-const clearSave = () => { try { localStorage.removeItem('819_save'); } catch (e) {} };
-const getChrono = () => { try { return JSON.parse(localStorage.getItem('819_chrono') || '[]'); } catch (e) { return []; } };
+let detached = false; // 另一个标签页开了别的对局：这个标签页不再写存档，免得互相覆盖
+const save = () => { if (S && !detached) try { localStorage.setItem('819_save', JSON.stringify(S)); } catch (e) {} };
+const validSave = s => !!s && typeof s === 'object' && !Array.isArray(s) && Number.isFinite(s.turn) && !!s.loc && typeof s.loc === 'object' && !!s.f && typeof s.f === 'object';
+const load = () => { try { const j = localStorage.getItem('819_save'); const s = j ? JSON.parse(j) : null; return validSave(s) ? s : null; } catch (e) { return null; } };
+const clearSave = () => { if (!detached) try { localStorage.removeItem('819_save'); } catch (e) {} };
+const getChrono = () => { try { const a = JSON.parse(localStorage.getItem('819_chrono') || '[]'); return Array.isArray(a) ? a.filter(x => typeof x === 'string') : []; } catch (e) { return []; } };
+/* 旧版本或被改动过的存档：补齐后来新增的地点和字段，数值不是数字的归零 */
+function migrate(s) {
+  if (s.side !== 'gk') s.side = 'wh';
+  if (!Object.prototype.hasOwnProperty.call(C.DIFFS, s.diff)) s.diff = 'normal';
+  ['dec', 'used', 'cd', 'seen'].forEach(k => { if (!s[k] || typeof s[k] !== 'object') s[k] = {}; });
+  if (!Array.isArray(s.log)) s.log = [];
+  if (!Array.isArray(s.queue)) s.queue = [];
+  D.LOCS.forEach(l => { if (!Number.isFinite(s.loc[l.id])) s.loc[l.id] = l.fixed != null ? l.fixed : (l.loy || 0); });
+  ['leg', 'crowd', 'def', 'tanks', 'voice', 'army', 'res', 'storm', 'sep', 'hard', 'orders', 'peak'].forEach(k => { s[k] = Number.isFinite(+s[k]) ? +s[k] : 0; });
+  C.norm(s);
+  return s;
+}
+addEventListener('storage', ev => {
+  if (ev.key !== '819_save' || !ev.newValue || !S || detached || screen === 's-title' || screen === 's-film') return;
+  try {
+    const o = JSON.parse(ev.newValue);
+    if (o && o.gid && S.gid && o.gid !== S.gid) { detached = true; if (screen === 's-map') toast('另一个标签页开始了别的对局', '这个标签页里的进度不会再保存。想接着玩这一局，请关掉另一个标签页里的游戏。', null, false); }
+  } catch (e) {}
+});
 const unlockChrono = id => { const a = getChrono(); if (!a.includes(id)) { a.push(id); try { localStorage.setItem('819_chrono', JSON.stringify(a)); } catch (e) {} } };
 
 /* ---------- 时间 ---------- */
@@ -52,6 +87,7 @@ const MENU = [
 ];
 let msel = 0;
 function showTitle() {
+  clearTimeout(endTimer); endTimer = null;
   show('s-title');
   A().mount($('title-cv'), { n: 'title', tod: 'night' });
   Snd.music('title');
@@ -91,7 +127,7 @@ $('t-full').onclick = () => {
   if (d.fullscreenElement) { d.exitFullscreen(); return; }
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!req) return;
-  Promise.resolve(req.call(el)).then(() => { try { screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} setTimeout(fit, 200); }).catch(() => {});
+  Promise.resolve(req.call(el)).then(() => { try { const o = window.screen.orientation; o && o.lock && o.lock('landscape').catch(() => {}); } catch (e) {} setTimeout(fit, 200); }).catch(() => {});
 };
 if (!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen)) $('t-full').style.display = 'none';
 if (TOUCH) document.querySelector('.title-foot .hint').textContent = '点击选择 · 竖屏会自动转成横屏显示';
@@ -101,7 +137,7 @@ $('t-crt').onclick = () => { setCrt(document.body.classList.contains('nocrt')); 
 /* ================= 序章影片（可跳过） ================= */
 // 第一次打开时先给出“播放 / 跳过”的入口（浏览器要求有一次点击或按键才能带声音播放）；
 // 看过或跳过一次之后直接进入标题，标题菜单里的“序章影片”可以重看。
-const FILM_SRC = 'intro/intro.mp4?v=11'; // 重新导出影片后把版本号加一，避免玩家读到缓存里的旧视频
+const FILM_SRC = 'intro/intro.mp4?v=12', FILM_POSTER = 'intro/poster.jpg?v=12'; // 重新导出影片后把版本号加一，避免玩家读到缓存里的旧视频
 const filmSeen = () => { try { return localStorage.getItem('819_film') === '1'; } catch (e) { return false; } };
 const filmGate = () => !$('film-gate').classList.contains('hidden');
 let filmSel = 0;
@@ -113,8 +149,9 @@ function showFilm() {
   $('film-skip').classList.add('hidden');
   $('film-hint').textContent = TOUCH ? '点击“播放序章”开始' : '←→ 选择，回车确认，Esc 跳过';
   filmSel = 0; markFilmSel();
-  // 文件约 30MB：入口画面只取元数据，点播放后边下边播（mp4 已 faststart）
-  if (!v.getAttribute('src')) { v.preload = 'metadata'; v.src = FILM_SRC; }
+  // 文件约 21 MiB：入口画面只取元数据，点播放后边下边播（mp4 已 faststart）。封面也在这时才取，不进序章就不下载
+  if (!v.getAttribute('poster')) v.poster = FILM_POSTER;
+  if (v.error || !v.getAttribute('src')) { v.preload = 'metadata'; v.src = FILM_SRC; try { v.load(); } catch (e) {} } // 上次加载失败的话，这次重新取
 }
 function playFilm() {
   const v = $('film');
@@ -135,7 +172,8 @@ function endFilm(seen) {
 }
 $('film').addEventListener('ended', () => endFilm());
 $('film').addEventListener('error', () => endFilm(false)); // 视频缺失或无法解码：直接进入标题，下次仍会提供序章
-$('film').onclick = () => { const v = $('film'); if (!filmGate()) { if (v.paused) v.play(); else v.pause(); } };
+const filmToggle = () => { const v = $('film'); if (v.paused) { const p = v.play(); if (p && p.catch) p.catch(() => {}); } else v.pause(); };
+$('film').onclick = () => { if (!filmGate()) filmToggle(); };
 $('film-play').onclick = () => { Snd.select(); playFilm(); };
 $('film-play').onmouseenter = () => { filmSel = 0; markFilmSel(); };
 $('film-skip0').onclick = () => { Snd.click(); endFilm(); };
@@ -154,7 +192,8 @@ function chooseSide() {
     Object.keys(C.DIFFS).map(k => '<span class="dbtn' + (k === pickDiff ? ' on' : '') + '" data-d="' + k + '">' + C.DIFFS[k].n + '</span>').join('') +
     '<span class="dd" id="sd-dd">' + esc(C.DIFFS[pickDiff].d) + '</span></div>' +
     (hintsOn() ? '<div class="hint-on">提示已解锁：在地图上按 H，或点底栏的“提示”，查看对眼下局势的建议。</div>' : '') +
-    '<div class="mfoot"><div class="btn" data-def="1" id="sd-cancel">返回</div></div>');
+    (load() ? '<div class="hint-on warn">已有一局存档：新的一局开始以后，它会被覆盖。</div>' : '') +
+    '<div class="mfoot"><div class="btn" data-esc="1" id="sd-cancel">返回</div></div>');
   document.querySelectorAll('.diffs .dbtn').forEach(b => b.onclick = () => {
     pickDiff = b.dataset.d; try { localStorage.setItem('819_diff', pickDiff); } catch (e) {}
     document.querySelectorAll('.diffs .dbtn').forEach(x => x.classList.toggle('on', x === b));
@@ -164,14 +203,23 @@ function chooseSide() {
   if (gkReady()) $('sd-gk').onclick = () => { Snd.select(); closeModal(); newGame('gk'); };
   $('sd-cancel').onclick = () => closeModal();
 }
-let pickDiff = (() => { try { const d = localStorage.getItem('819_diff'); return C.DIFFS[d] ? d : 'normal'; } catch (e) { return 'normal'; } })();
-function newGame(side, diff) { clearSave(); S = C.newState(side || 'wh', diff || pickDiff); selLoc = hqOf(S.side); startIntro(); }
+let pickDiff = (() => { try { const d = localStorage.getItem('819_diff'); return Object.prototype.hasOwnProperty.call(C.DIFFS, d) ? d : 'normal'; } catch (e) { return 'normal'; } })();
+// 旧存档留到新的一局第一次存档时才被覆盖：在开场阶段关掉页面，旧的一局还在
+function newGame(side, diff) {
+  clearTimeout(endTimer); endTimer = null; detached = false;
+  S = C.newState(side || 'wh', diff || pickDiff);
+  S.gid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  selLoc = hqOf(S.side); startIntro();
+}
 function continueGame() {
-  S = load(); if (!S) return;
-  if (!S.side) S.side = 'wh';
-  if (S.side === 'gk' && !gkReady()) { S = null; return; }
+  const s = load(); if (!s) return;
+  if (s.side === 'gk' && !gkReady()) return;
+  clearTimeout(endTimer); endTimer = null; detached = false;
+  S = migrate(s);
+  if (!S.gid) S.gid = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   selLoc = hqOf(S.side);
-  if (S.curEv) showEvent(S.curEv, false); else runQueue();
+  C.resume(S); // 存档停在“回合已经结束、新回合还没开始”时，把新回合补上
+  if (S.curEv && C.ev(S.curEv)) showEvent(S.curEv, false); else { S.curEv = null; S.curRes = null; runQueue(); }
 }
 
 /* ================= 开场 ================= */
@@ -182,7 +230,7 @@ const INTRO = () => (EPI() ? EPI().intro : C.isGK(S) ? D.GKS.intro : D.INTRO);
 function introSlide() {
   const sl = INTRO()[introI];
   A().mount($('intro-cv'), sl.scene);
-  $('intro-hint').textContent = (introI + 1) + ' / ' + INTRO().length + ' · 回车或点击：继续 · Esc：跳过';
+  $('intro-hint').textContent = (introI + 1) + ' / ' + INTRO().length + (TOUCH ? ' · 点击画面：继续' : ' · 回车或点击：继续 · Esc：跳过');
   typeText($('intro-text'), sl.t);
 }
 function typeText(el, txt) {
@@ -199,6 +247,7 @@ function introNext() {
   if (introI >= INTRO().length) beginGame(); else { Snd.page(); introSlide(); }
 }
 $('s-intro').onclick = () => introNext();
+$('intro-skip').onclick = ev => { ev.stopPropagation(); Snd.click(); beginGame(); };
 function beginGame() { clearInterval(typing); typing = null; if (!S.ep) C.startTurn(S); runQueue(); }
 
 /* ================= 事件 ================= */
@@ -241,8 +290,10 @@ function showEvent(id, fresh) {
   const sc = Object.assign({ tod: t.tod }, e.scene);
   if (t.rain && sc.n === 'wh' && sc.rain == null) sc.rain = 1;
   A().mount($('ev-cv'), sc);
-  $('ev-place1').textContent = e.place ? e.place[0] : '';
-  $('ev-place2').textContent = e.place ? e.place[1] : '';
+  const pl = typeof e.place === 'function' ? e.place(S) : e.place;
+  $('ev-place1').textContent = pl ? pl[0] : '';
+  // 强攻不一定发生在凌晨三点（可能提前，也可能在最后一回合之后）：地点栏写实际的时刻
+  $('ev-place2').textContent = pl ? (pl[1] === '03:00' && C.isSpecial(id) ? C.thClock(S) : pl[1]) : '';
   $('ev-phase').textContent = EPI() ? EPI().name : (D.DAYNAME[t.d] || '');
   $('ev-mini').innerHTML = miniStats();
   $('ev-date').textContent = e.date ? (typeof e.date === 'function' ? e.date(S) : e.date) : dateLong();
@@ -258,6 +309,7 @@ function showEvent(id, fresh) {
       : C.chips(S, c.eff);
     const d = h('div', 'choice', '<div class="num">' + (i + 1) + '</div><div><div class="tx">' + esc(c.t) + '</div>' +
       (chips.length ? '<div class="chips">' + chipsHTML(chips) + '</div>' : '') + '</div>');
+    d.dataset.i = i;
     d.onclick = () => pickChoice(i);
     d.onmouseenter = () => Snd.hover();
     box.appendChild(d);
@@ -266,46 +318,73 @@ function showEvent(id, fresh) {
   evLocked = false;
   Snd.page();
   if (/th_(fallen|repelled)$/.test(id)) Snd.alarm();
-  fitEvent();
+  planEvent();
+  if (S.curRes) { evLocked = true; showResult(); } // 读档时停在结果页：把结果和史实注释重新显示出来
 }
-// 文字过长时收紧行距
-function fitEvent() {
-  const p = document.querySelector('.ev-right'); p.style.fontSize = '';
-  ['ev-text', 'ev-result'].forEach(i => { $(i).style.fontSize = ''; $(i).style.lineHeight = ''; });
-  let k = 0;
-  while (p.scrollHeight > p.clientHeight + 2 && k < 6) {
-    k++;
-    const fs = 19 - Math.min(k, 4), lh = 31 - k * 2;
-    $('ev-text').style.fontSize = fs + 'px'; $('ev-text').style.lineHeight = lh + 'px';
-    document.querySelectorAll('.choice .tx, .ev-result .rt').forEach(x => { x.style.fontSize = fs + 'px'; x.style.lineHeight = (lh - 4) + 'px'; });
-    if (k >= 3) document.querySelectorAll('.ev-result .note').forEach(x => { x.style.fontSize = '14px'; x.style.lineHeight = (24 - k) + 'px'; x.style.padding = '6px 10px'; });
+// 文字过长时收紧字号和行距。evK 是收紧的级数（0 = 不收紧）
+let evK = 0;
+function tighten(k) {
+  const fs = k ? 19 - Math.min(k, 4) : 0, lh = 31 - k * 2;
+  $('ev-text').style.fontSize = k ? fs + 'px' : ''; $('ev-text').style.lineHeight = k ? lh + 'px' : '';
+  document.querySelectorAll('.choice .tx, .ev-result .rt').forEach(x => { x.style.fontSize = k ? fs + 'px' : ''; x.style.lineHeight = k ? (lh - 4) + 'px' : ''; });
+  document.querySelectorAll('.ev-result .note').forEach(x => { const on = k >= 3; x.style.fontSize = on ? '14px' : ''; x.style.lineHeight = on ? (24 - k) + 'px' : ''; x.style.padding = on ? '6px 10px' : ''; });
+}
+function fitEvent(from) {
+  const p = document.querySelector('.ev-right');
+  let k = from || 0; tighten(k);
+  while (p.scrollHeight > p.clientHeight + 2 && k < 6) tighten(++k);
+  return k;
+}
+// 选完选项以后多出结果和史实注释：正文的字号不动，先收紧注释，再放不下就让注释在框里滚动；
+// 实在放不下（注释框已经太矮）才收紧正文
+function planEvent() { evK = fitEvent(0); }
+function fitResult() {
+  const p = document.querySelector('.ev-right'), note = document.querySelector('.ev-result .note');
+  tighten(evK);
+  const over = () => p.scrollHeight - p.clientHeight;
+  if (over() <= 2) return;
+  if (note) {
+    note.classList.add('tight');
+    if (over() <= 2) return;
+    const room = note.offsetHeight - over();
+    if (room >= 64) { note.style.maxHeight = room + 'px'; note.classList.add('scroll'); return; }
+    note.classList.remove('tight');
   }
+  fitEvent(evK);
 }
 function pickChoice(i) {
-  if (evLocked) return;
+  if (evLocked || S.curRes) return;
   const id = S.curEv, e = C.ev(id);
   if (!e || !e.choices[i]) return;
   evLocked = true;
   const r = C.choose(S, id, i);
-  S.curEv = null; S.curPre = null;
+  // 事件留在存档里，直到点“继续”：在结果页刷新，结果和史实注释还在
+  S.curPre = null; S.curRes = { i, ok: r.ok, text: r.text || '', ch: r.ch };
   save();
   r.ok ? Snd.good() : Snd.bad();
-  [...$('ev-choices').children].forEach((d, k) => { if (k !== i) d.remove(); else { d.classList.add('sel'); d.onclick = null; } });
+  showResult();
+}
+function showResult() {
+  const e = C.ev(S.curEv), R = S.curRes;
+  [...$('ev-choices').children].forEach(d => { if (+d.dataset.i !== R.i) d.remove(); else { d.classList.add('sel'); d.onclick = null; } });
+  $('ev-pre').innerHTML = '';
   const res = $('ev-result');
-  const ch = C.changeChips(r.ch, S);
-  res.innerHTML = '<div class="rt' + (r.ok ? '' : ' fail') + '">' + esc(r.text || '') + '</div>' +
+  const ch = C.changeChips(R.ch || [], S);
+  res.innerHTML = '<div class="rt' + (R.ok ? '' : ' fail') + '">' + esc(R.text) + '</div>' +
     (ch.length ? '<div class="chips">' + chipsHTML(ch) + '</div>' : '') +
     (e.note ? '<div class="note"><b>史实</b>' + esc(e.note) + '</div>' : '') +
     '<div class="btn primary" id="ev-next">继续 ▸</div>';
   res.className = 'ev-result on';
-  $('ev-next').onclick = () => { Snd.click(); runQueue(); };
+  $('ev-next').onclick = () => { Snd.click(); S.curEv = null; S.curRes = null; runQueue(); };
   $('ev-mini').innerHTML = miniStats();
-  fitEvent();
+  fitResult();
 }
 
 /* ================= 地图 ================= */
 let selLoc = 'wh', mapDrawn = false;
-const LABEL = { wh: 'l', mossovet: 'l', kremlin: 't', lubyanka: 'r', mod: 'b', mvd: 'r', ostankino: 'l', echo: 't', garden: 'b', birzha: 'r', oldsq: 'r' };
+// 标签放在标记的哪一边：l / r / t / b；NUDGE 是再挪几个像素（市中心几个点挨得很近）
+const LABEL = { wh: 'l', mossovet: 't', kremlin: 'b', lubyanka: 'r', mod: 'b', mvd: 'r', ostankino: 'l', echo: 'l', garden: 'b', birzha: 'r', oldsq: 'r' };
+const NUDGE = { kremlin: [22, 0], mod: [-30, 0], echo: [-22, -8] };
 const INSET = { tl: [12, 12], tl2: [12, 84], tr: [556, 12], bl: [12, 448], br: [556, 448] };
 
 function sideOf(l) {
@@ -315,8 +394,8 @@ function sideOf(l) {
   return v >= 10 ? 'ours' : v <= -10 ? 'theirs' : 'neu';
 }
 function loyText(l) {
-  if (l.id === 'wh') return '我方总部';
-  if (l.id === 'kremlin') return '委员会总部';
+  if (l.id === 'wh') return C.isGK(S) ? '白宫 · 对方总部' : '我方总部';
+  if (l.id === 'kremlin') return C.isGK(S) ? '我方总部' : '委员会总部';
   if (l.special === 'foros') return S.f.gorbyContact ? '已取得联系' : '与外界隔绝';
   if (l.special === 'party') return '强硬派 ' + S.hard;
   const v = S.loc[l.id];
@@ -340,6 +419,12 @@ function showMap() {
   if (fresh.length) {
     selLoc = fresh[0]; renderPts(); renderSide();
     toast('地图上出现了新的地点', fresh.map(id => C.loc(id).n).join('、') + '。', null, true);
+  } else if (!S.tip1) {
+    // 第一次进地图：说一遍怎么玩，并选中一个眼下有事可做的地点
+    S.tip1 = 1;
+    const l0 = C.loc(selLoc), l1 = l0 && anyAct(l0) ? l0 : C.locs(S).find(anyAct);
+    if (l1 && l1.id !== selLoc) { selLoc = l1.id; renderPts(); renderSide(); }
+    toast('怎么玩', '点地图上的地点，用指令采取行动；带黄点的地点现在有事可做。指令用完后“结束回合”。' + (TOUCH ? '长按一个行动可以看它的说明。' : '把鼠标停在行动上可以看它的说明。'), null, true);
   }
 }
 function renderMap() { renderTop(); renderTimeline(); renderPts(); renderUnits(); renderSide(); renderLog(); renderBottom(); }
@@ -349,28 +434,30 @@ function renderTop() {
   $('m-date').innerHTML = '8月' + t.d + '日 ' + t.wd + '<span class="dif">' + esc(C.dif(S).n) + '</span>';
   $('m-when').textContent = t.h + ' · ' + D.DAYNAME[t.d];
   const P = S.prev || {};
+  // 名字和效果预览里用的一致（C.statName）
+  const N = k => C.statName(S, k);
   const rows = C.isGK(S) ? [
-    ['res', '委员会决心', S.res, S.res < 30],
-    ['storm', '强攻准备', S.storm, false],
-    ['crowd', '白宫前群众', S.crowd, S.crowd > 60000],
-    ['leg', '白宫合法性', S.leg, S.leg > 75],
-    ['army', '军队动摇', S.army, S.army > 60],
+    ['res', N('res'), S.res, S.res < 30],
+    ['storm', N('storm'), S.storm, false],
+    ['crowd', N('crowd'), S.crowd, S.crowd > 60000],
+    ['leg', N('leg'), S.leg, S.leg > 75],
+    ['army', N('army'), S.army, S.army > 60],
     ['orders', '剩余指令', S.orders, false],
   ] : [
-    ['leg', '合法性', S.leg, S.leg < 25],
-    ['crowd', '白宫前群众', S.crowd, S.turn >= 3 && S.crowd < 10000],
-    ['def', '防御工事', S.def, false],
-    ['tanks', '倒戈坦克', S.tanks, false],
-    ['voice', '舆论传播', S.voice, S.voice < 10],
+    ['leg', N('leg'), S.leg, S.leg < 25],
+    ['crowd', N('crowd'), S.crowd, S.turn >= 3 && S.crowd < 10000],
+    ['def', N('def'), S.def, false],
+    ['tanks', N('tanks'), S.tanks, false],
+    ['voice', N('voice'), S.voice, S.voice < 10],
     ['orders', '剩余指令', S.orders, false],
   ];
   $('m-stats').innerHTML = rows.map(([k, n, v, warn]) => {
     let dl = '';
     if (k !== 'orders' && P[k] != null && v !== P[k]) {
       const d = v - P[k];
-      dl = '<span class="dl ' + (d * C.good(S, k) > 0 ? 'g' : 'b') + '">' + (d > 0 ? '+' : '−') + (k === 'crowd' ? C.fmtN(Math.abs(d)) : Math.abs(d)) + '</span>';
+      dl = '<span class="dl ' + (d * C.good(S, k) > 0 ? 'g' : 'b') + '">' + (d > 0 ? '+' : '-') + (k === 'crowd' ? C.fmtN(Math.abs(d)) : Math.abs(d)) + '</span>';
     }
-    const val = k === 'crowd' ? num(v) : k === 'orders' ? v + ' / ' + D.ORDERS : v;
+    const val = k === 'crowd' ? num(v) : k === 'orders' ? v + '/' + D.ORDERS : v;
     return '<div class="stat' + (warn ? ' warn' : '') + '"><div class="k">' + n + '</div><div class="v">' + val + dl + '</div></div>';
   }).join('');
 }
@@ -404,9 +491,11 @@ function renderPts() {
       if (anyAct(l)) el.appendChild(h('div', 'act-dot'));
       el.querySelector('.act-dot') && Object.assign(el.querySelector('.act-dot').style, { position: 'absolute', right: '4px', top: '4px', width: '6px', height: '6px', background: 'var(--accent)' });
     } else {
-      el = h('div', 'pt ' + (LABEL[l.id] || 'r') + ' ' + side + sel + (l.fixed != null ? ' hq' : ''),
+      el = h('div', 'pt a-' + (LABEL[l.id] || 'r') + ' ' + side + sel + (l.fixed != null ? ' hq' : ''),
         '<div class="mk"></div><div class="lb"><div class="nm">' + esc(l.n) + '</div><div class="ru">' + esc(l.ru) + '</div>' + (l.special ? '' : bar) + '</div>');
       el.style.left = (l.x * 2) + 'px'; el.style.top = (l.y * 2) + 'px';
+      const ng = NUDGE[l.id];
+      if (ng) { const an = LABEL[l.id] || 'r'; el.querySelector('.lb').style.transform = (an === 't' || an === 'b' ? 'translateX(-50%) ' : '') + 'translate(' + ng[0] + 'px,' + ng[1] + 'px)'; }
       if (anyAct(l)) el.querySelector('.mk').appendChild(h('div', 'act-dot'));
     }
     el.onclick = () => { if (selLoc !== l.id) { selLoc = l.id; Snd.click(); renderPts(); renderSide(); } };
@@ -475,17 +564,20 @@ function renderSide() {
 
   let intel;
   if (C.isGK(S) && !S.assaultDone) {
-    const a = C.atk(S), d = C.dfn(S), p = Math.round((1 - C.holdChance(S)) * 100);
-    intel = '<h4><span>雷霆评估 · 预定 8月21日 03:00</span><span>' + (S.pendingAssault ? '已下令：下一回合执行' : '') + '</span></h4>' +
+    // 没有书面命令就下令，执行者会犹豫：按“下令之后”的局面估算（已经下了令的不再重复扣）
+    const pen = !S.f.written && !S.pendingAssault && D.GKS && D.GKS.nowrit;
+    const c = pen ? C.after(S, pen) : S;
+    const a = C.atk(c), d = C.dfn(c), p = Math.round((1 - C.holdChance(c)) * 100);
+    intel = '<h4><span>雷霆评估 · 预定 8月21日 03:00</span><span>' + (S.pendingAssault ? '已下令：下一回合执行' : pen ? '按没有书面命令估算' : '') + '</span></h4>' +
       '<div class="vs">进攻 <b class="g">' + a + '</b> 防御 <b class="b">' + d + '</b> 执行门槛 <b class="n">' + C.REFUSE + '</b></div><div class="verdict">' +
-      (a < C.REFUSE ? '<span class="b">进攻力量低于门槛：阿尔法会拒绝执行。</span>'
-        : '若强攻：拿下白宫的把握约 <span class="' + (p >= 70 ? 'g' : p >= 40 ? 'w' : 'b') + '">' + p + '%</span>（巷战运气 ±35）') + '</div>';
-  } else if (S.assaultDone) intel = '<h4><span>“雷霆”</span></h4><div class="n">凌晨三点已经过去。</div>';
+      (a < C.REFUSE ? '<span class="b">进攻力量低于门槛：“阿尔法”会拒绝执行。</span>'
+        : '若强攻：拿下白宫的把握约 <span class="' + (p >= 70 ? 'g' : p >= 40 ? 'w' : 'b') + '">' + p + '%</span>（巷战运气正负 35）') + '</div>';
+  } else if (S.assaultDone) intel = '<h4><span>“雷霆”</span></h4><div class="n">' + (S.pendingAssault ? '部队又在白宫周围集结。' : S.thTurn != null && S.thTurn !== 14 ? '强攻已经发生过了。' : '凌晨三点已经过去。') + '</div>';
   else if (S.f.intel) {
     const a = C.atk(S), d = C.dfn(S), p = Math.round(C.holdChance(S) * 100);
     const v = (S.storm < 50 && !S.pendingAssault ? '<span class="g">强攻准备不足 50，委员会可能不敢动手。</span>' : '') +
       (a < C.REFUSE ? '<span class="g">进攻力量低于门槛：特种部队会拒绝执行。</span>'
-        : '若强攻：守住防线的把握约 <span class="' + (p >= 70 ? 'g' : p >= 40 ? 'w' : 'b') + '">' + p + '%</span>（巷战运气 ±35）');
+        : '若强攻：守住防线的把握约 <span class="' + (p >= 70 ? 'g' : p >= 40 ? 'w' : 'b') + '">' + p + '%</span>（巷战运气正负 35）');
     intel = '<h4><span>雷霆评估 · 预定 8月21日 03:00</span></h4><div class="vs">进攻 <b class="b">' + a + '</b> 防御 <b class="g">' + d + '</b> 执行门槛 <b class="n">' + C.REFUSE + '</b></div><div class="verdict">' + v + '</div>';
   } else {
     const st = S.storm;
@@ -500,13 +592,16 @@ function renderSide() {
   const cv = h('canvas'); cv.width = 24; cv.height = 24; A().face(cv, p.face);
   hd.appendChild(cv);
   hd.appendChild(h('div', '', '<div class="t1">' + esc(l.n) + '<small>' + esc(l.ru) + '</small></div><div class="t2">' + esc(p.n) + ' · ' + esc(p.t) + '</div>' +
-    '<div class="t3 ' + ({ ours: 'g', theirs: 'b', neu: 'w', iso: 'n' })[sideOf(l)] + '">' + loyText(l) + (l.fixed == null && !l.special ? '（' + (S.loc[l.id] > 0 ? '+' : '') + S.loc[l.id] + '）' : '') + '</div>'));
+    // 颜色按“对当前玩家是好是坏”：委员会一方，效忠委员会的地点是绿的
+    '<div class="t3 ' + ({ ours: C.isGK(S) ? 'b' : 'g', theirs: C.isGK(S) ? 'g' : 'b', neu: 'w', iso: 'n' })[sideOf(l)] + '">' + loyText(l) + (l.fixed == null && !l.special ? '（' + (S.loc[l.id] > 0 ? '+' : '') + S.loc[l.id] + '）' : '') + '</div>'));
   card.appendChild(hd);
   if (l.fixed == null && !l.special) card.appendChild(h('div', '', '<div class="lbar"><i style="width:' + loyPct(l) + '%"></i><u></u></div><div class="lbl2"><span>效忠委员会</span><span>支持白宫</span></div>'));
   if (l.id === 'republics') card.appendChild(h('div', 'xmeter', meter('storm' + (S.sep >= 70 ? ' hot' : ''), '离心倾向', S.sep) ));
   if (l.special === 'party') card.appendChild(h('div', 'xmeter', meter('storm' + (S.hard >= 50 ? ' hot' : ''), '强硬派', S.hard)));
   const ldesc = C.locDesc(S, l);
-  const ds = h('div', 'desc', esc(ldesc)); ds.title = ldesc; card.appendChild(ds);
+  const ds = h('div', 'desc' + (descOpen === l.id ? ' open' : ''), esc(ldesc)); ds.title = ldesc; card.appendChild(ds);
+  // 说明只显示两行；点一下展开全文（触屏上没有悬停提示）
+  ds.onclick = () => { descOpen = descOpen === l.id ? null : l.id; ds.classList.toggle('open'); card.querySelector('.acts-more').classList.toggle('on', (a => a.scrollHeight - a.scrollTop - a.clientHeight > 6)(card.querySelector('.acts'))); };
   const acts = h('div', 'acts');
   C.acts(S, l).forEach((a, i) => {
     const st = C.actStatus(S, l, a);
@@ -516,11 +611,23 @@ function renderSide() {
       (chips.length ? '<div class="chips">' + chipsHTML(chips) + '</div>' : '') +
       (st.ok ? '' : '<div class="why">' + esc(st.why) + '</div>') + '</div>');
     d.title = a.d;
-    if (st.ok) { d.onclick = () => doAct(l, a); d.onmouseenter = () => Snd.hover(); }
+    // 长按：在提示条里显示这条行动的说明（触屏上没有悬停提示）；长按之后的那一下点击不算执行
+    let lp = null, held = false;
+    d.addEventListener('pointerdown', () => { held = false; clearTimeout(lp); lp = setTimeout(() => { held = true; toast(l.n + ' · ' + a.n, a.d + (st.ok ? '' : '（' + st.why + '）'), null, true); }, 450); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => d.addEventListener(ev, () => clearTimeout(lp)));
+    d.addEventListener('contextmenu', ev => ev.preventDefault());
+    if (st.ok) { d.onclick = () => { if (held) { held = false; return; } doAct(l, a); }; d.onmouseenter = () => Snd.hover(); }
     acts.appendChild(d);
   });
   card.appendChild(acts);
+  // 行动多的地点一屏放不下：记住滚动位置，底部标出“下面还有”
+  const more = h('div', 'acts-more', '▾ 下面还有行动'); card.appendChild(more);
+  const moreMark = () => more.classList.toggle('on', acts.scrollHeight - acts.scrollTop - acts.clientHeight > 6);
+  acts.scrollTop = actsScroll.id === l.id ? actsScroll.y : 0;
+  acts.onscroll = () => { actsScroll = { id: l.id, y: acts.scrollTop }; moreMark(); };
+  moreMark();
 }
+let descOpen = null, actsScroll = { id: null, y: 0 };
 function renderLog() {
   const L = S.log.slice(-3);
   $('m-log').innerHTML = L.length ? L.map(x => {
@@ -534,7 +641,7 @@ function renderBottom() {
   $('b-dec').classList.toggle('has', n > 0);
   $('b-dec-n').textContent = n ? '可签署 ' + n + ' 份 · D' : 'D';
   $('b-end').classList.remove('confirm');
-  $('b-end-n').textContent = '指令 ' + S.orders + '/' + D.ORDERS + ' · Enter';
+  $('b-end-n').textContent = '指令 ' + S.orders + '/' + D.ORDERS + (TOUCH ? '' : ' · Enter');
 }
 
 let toastT = null;
@@ -547,23 +654,27 @@ function toast(title, text, ch, ok) {
 }
 $('toast').onclick = () => $('toast').classList.add('hidden');
 
+// 行动直接结束了对局（扣押叶利钦、飞往福罗斯）：先让玩家看一眼结果，再进结局页。这段时间里不再接受别的操作
+let endTimer = null;
 function doAct(l, a) {
+  if (endTimer || C.over(S)) return;
   const r = C.doAct(S, l, a);
   r.ok ? Snd.good() : Snd.bad();
   toast(l.n + ' · ' + a.n, r.text, r.ch, r.ok);
   endConfirm = false;
   save();
-  if (C.over(S)) { setTimeout(showEnding, 1800); renderMap(); return; }
+  if (C.over(S)) { endTimer = setTimeout(() => { endTimer = null; showEnding(); }, 1800); renderMap(); return; }
   renderMap();
 }
 
 /* ---------- 结束回合 ---------- */
 let endConfirm = false;
 function endTurnClick() {
-  if (!S || screen !== 's-map') return;
+  if (!S || screen !== 's-map' || endTimer || C.over(S)) return;
   if (S.orders > 0 && !endConfirm) {
     endConfirm = true; $('b-end').classList.add('confirm');
     $('b-end-n').textContent = '还有 ' + S.orders + ' 条指令 · 再按一次';
+    lockInput(350); // 双击的第二下不算“再按一次”
     Snd.click(); return;
   }
   endConfirm = false;
@@ -582,7 +693,7 @@ function endTurnClick() {
   const deltas = Object.keys(before).map(k => {
     const d = S[k] - before[k]; if (!d) return '';
     const good = d * C.good(S, k) > 0;
-    return '<div>' + D.STATS[k].n + ' <span class="' + (good ? 'g' : 'b') + '">' + (d > 0 ? '+' : '−') + (k === 'crowd' ? C.fmtN(Math.abs(d)) : Math.abs(d)) + '</span></div>';
+    return '<div>' + C.statName(S, k) + ' <span class="' + (good ? 'g' : 'b') + '">' + (d > 0 ? '+' : '-') + (k === 'crowd' ? C.fmtN(Math.abs(d)) : Math.abs(d)) + '</span></div>';
   }).join('');
   let warn = '';
   if (S.pendingAssault) warn = C.isGK(S) ? '<div class="rep good"><div class="t">部队正在白宫周围集结，等待执行你的命令……</div></div>' : '<div class="rep bad"><div class="t">装甲车正在白宫周围集结……</div></div>';
@@ -598,19 +709,20 @@ function endTurnClick() {
 }
 
 /* ================= 弹窗 ================= */
-function modal(html) { $('mbox').innerHTML = html; $('modal').classList.remove('hidden'); return $('mbox'); }
+function modal(html) { $('mbox').innerHTML = html; $('modal').classList.remove('hidden'); lockInput(); return $('mbox'); }
 function closeModal() { $('modal').classList.add('hidden'); $('mbox').innerHTML = ''; }
 const modalOpen = () => !$('modal').classList.contains('hidden');
 $('modal').onclick = e => { if (e.target.id === 'modal' && !$('rep-next')) closeModal(); };
 
 function openDecrees() {
+  if (endTimer) return;
   const gk = C.isGK(S);
-  const b = modal('<h2>' + (gk ? '委员会决定' : '总统令') + '</h2><div class="msub">' + (gk ? '国家紧急状态委员会的决定与命令' : '俄罗斯联邦总统令与文告') + ' · 每份消耗 1 条指令 · 本回合剩余 ' + S.orders + ' 条</div><div class="mbody" id="dec-body"></div><div class="mfoot"><div class="btn" data-def="1" id="dec-close">关闭</div></div>');
+  const b = modal('<h2>' + (gk ? '委员会决定' : '总统令') + '</h2><div class="msub">' + (gk ? '国家紧急状态委员会的决定与命令' : '俄罗斯联邦总统令与文告') + ' · 每份消耗 1 条指令 · 本回合剩余 ' + S.orders + ' 条' + (TOUCH ? '' : ' · 数字键签署') + '</div><div class="mbody" id="dec-body"></div><div class="mfoot"><div class="btn" data-def="1" id="dec-close">关闭</div></div>');
   const body = $('dec-body');
-  C.decrees(S).forEach(d => {
+  C.decrees(S).forEach((d, i) => {
     const st = C.decStatus(S, d);
     const row = h('div', 'dec' + (st.done ? ' signed' : ''),
-      '<div class="seal">' + (st.done ? '已签署' : gk ? 'ГКЧП' : 'УКАЗ') + '</div><div class="bx"><div class="n1">' + esc(d.n) + '<small>' + esc(d.t) + '</small></div>' +
+      '<div class="seal">' + (st.done ? '已签署' : gk ? 'ГКЧП' : 'УКАЗ') + '</div><div class="bx"><div class="n1"><span class="kn">' + (i + 1) + '</span>' + esc(d.n) + '<small>' + esc(d.t) + '</small></div>' +
       '<div class="dd">' + esc(d.d) + '</div><div class="chips">' + chipsHTML(C.chips(S, d.eff)) + '</div>' +
       (st.ok ? '' : '<div class="why">' + esc(st.why) + '</div>') + '</div>');
     if (st.ok) {
@@ -656,11 +768,11 @@ function openChrono() {
 function openAbout() {
   modal('<h2>关于这个游戏</h2><div class="msub">1991 · 八一九</div><div class="mbody about">' +
     '<p>1991年8月19日至21日，苏联“国家紧急状态委员会”试图以武力夺权。俄罗斯联邦总统叶利钦和成千上万的莫斯科市民聚集在俄罗斯议会大楼——“白宫”——周围，用三天三夜让政变失败。</p>' +
-    '<p>你可以选择两个阵营之一。白宫一方：每回合（约三小时）有 3 条指令，在地图上选择地点采取行动或签署总统令，坚持到委员会的决心瓦解，别让人群散去、别失去合法性，并且挺过8月21日凌晨三点。</p>' +
+    '<p>你可以选择两个阵营之一。白宫一方：每回合（三小时；深夜和最后一天是六小时）有 3 条指令，在地图上选择地点采取行动或签署总统令，坚持到委员会的决心瓦解，别让人群散去、别失去合法性，并且挺过8月21日凌晨三点。</p>' +
     '<p>委员会一方：同一张地图、同样的三天，目标相反——压住电视和人群、稳住将军们的决心，决定何时下令“雷霆”。这是一条假如历史改写的路线。</p>' +
-    '<p>操作：鼠标点击；数字键选择选项/行动；回车结束回合；Tab 切换地点；D 总统令；C 历史纪年；Esc 菜单。</p>' +
-    '<p>本作是一部原创的历史题材同人作品：玩法类型与画面风格参考了同类回合制像素策略游戏，所有代码、像素画、文字与音乐均为原创；标题曲是柴可夫斯基《天鹅湖》组曲第1首 Scène 的芯片音乐编配，音符依据尤尔根松1900年首版总谱（已属公有领域）。事件以史实为基础，但游戏中的数值与分支是虚构的。</p>' +
-    '<p>史实注释的主要依据：Р. 皮霍亚《苏联：权力史，1945—1991》；J. B. Dunlop《The Rise of Russia and the Fall of the Soviet Empire》（1993）；S. Plokhy《The Last Empire》（2014）；V. Zubok《Collapse》（2021）；В. 斯捷潘科夫、Е. 利索夫《克里姆林宫阴谋》（1992，经国际文传电讯社重刊的节选）；紧急委员会案起诉书节选；叶利钦总统令与紧急委员会文件原文（克里姆林宫网站、戈尔巴乔夫基金会、叶利钦中心）；1991年8月俄新社、Postfactum、国际文传电讯社的电讯和《俄罗斯报》《消息报》《生意人报》的报道。各来源说法不一时，注释中会注明。</p>' +
+    '<p>操作：鼠标点击；数字键选择选项/行动；回车结束回合；Tab 切换地点；D 总统令（弹窗里按数字键签署）；C 历史纪年；H 提示（第一次失败后解锁）；Esc 菜单。触屏上长按一个行动可以看它的说明。</p>' +
+    '<p>本作是一部原创的历史题材同人作品：玩法类型与画面风格参考了同类回合制像素策略游戏，游戏本体的代码、像素画和文字均为原创；标题曲是柴可夫斯基《天鹅湖》组曲第1首 Scène 的芯片音乐编配，音符依据尤尔根松1900年首版总谱（已属公有领域）；序章影片用到的历史录像、照片和录音，来源见 intro/CREDITS.md。事件以史实为基础，但游戏中的数值与分支是虚构的。</p>' +
+    '<p>史实注释的主要依据：J. B. Dunlop《The Rise of Russia and the Fall of the Soviet Empire》（1993）；S. Plokhy《The Last Empire》（2014）；В. 斯捷潘科夫、Е. 利索夫《克里姆林宫阴谋》（1992，经国际文传电讯社重刊的节选）；紧急委员会案起诉书节选；叶利钦总统令与紧急委员会文件原文（克里姆林宫网站、戈尔巴乔夫基金会、叶利钦中心）；1991年8月俄新社、Postfactum、国际文传电讯社的电讯和《俄罗斯报》《消息报》《生意人报》的报道。各来源说法不一时，注释中会注明。延伸阅读（核查时没能直接查阅）：Р. 皮霍亚《苏联：权力史，1945—1991》；V. Zubok《Collapse》（2021）。</p>' +
     '</div><div class="mfoot"><div class="btn" data-def="1" id="ab-close">关闭</div></div>');
   $('ab-close').onclick = () => { closeModal(); Snd.click(); };
 }
@@ -672,6 +784,7 @@ function openLog() {
   $('log-close').onclick = () => closeModal();
 }
 function openMenu() {
+  if (endTimer) return;
   modal('<h2>菜单</h2><div class="mbody mmenu">' +
     '<div id="mm-back" data-def="1">继续游戏</div><div id="mm-chrono">历史纪年</div><div id="mm-music">音乐：' + onOff(Snd.musicOn) + '</div><div id="mm-sfx">音效：' + onOff(Snd.sfxOn) + '</div>' +
     '<div id="mm-restart">重新开始</div><div id="mm-title">保存并回到标题</div></div>');
@@ -679,7 +792,12 @@ function openMenu() {
   $('mm-chrono').onclick = () => openChrono();
   $('mm-music').onclick = toggleMusic;
   $('mm-sfx').onclick = toggleSfx;
-  $('mm-restart').onclick = () => { closeModal(); newGame(S && S.side, S && S.diff); };
+  $('mm-restart').onclick = () => {
+    modal('<h2>重新开始？</h2><div class="msub">这一局的进度会丢失，从8月19日清晨重新开始。</div>' +
+      '<div class="mfoot"><div class="btn" data-def="1" id="rs-no">取消</div><div class="btn primary" id="rs-yes">重新开始</div></div>');
+    $('rs-no').onclick = () => { closeModal(); Snd.click(); };
+    $('rs-yes').onclick = () => { closeModal(); newGame(S && S.side, S && S.diff); };
+  };
   $('mm-title').onclick = () => { save(); closeModal(); showTitle(); };
 }
 /* ---------- 提示：第一次失败之后解锁 ---------- */
@@ -710,9 +828,10 @@ $('m-log').onclick = () => openLog();
 
 /* ================= 结局 ================= */
 function showEnding() {
+  if (!S || !C.over(S)) return; // 结局的定时器到点时，玩家可能已经开了新的一局
+  clearTimeout(endTimer); endTimer = null;
   const id = C.endingId(S), E = C.ending(S), gk = C.isGK(S), ep = !!(S.ep && S.ep.end);
   unlockChrono('end_' + (gk ? 'gk_' : '') + id);
-  clearSave();
   closeModal();
   show('s-end');
   A().mount($('end-cv'), E.scene);
@@ -723,6 +842,10 @@ function showEnding() {
   k.className = 'end-kind' + (E.good ? '' : ' lose') + (E.hidden ? ' hidden-end' : '') + (ep ? ' epi-end' : '');
   // 隐藏势力夺权之后：可以继续“尾声”
   const more = C.epiAvail(S);
+  const fresh = !ep && !S.counted; // 这一局第一次到结局页（回到标题再“继续”回来的不重复计数）
+  if (!ep) S.counted = 1;
+  // 后面还有尾声的结局留着存档：刷新页面或回到标题以后，“继续”还能回到这里
+  if (more) save(); else clearSave();
   $('end-epi').classList.toggle('hidden', !more);
   $('e-epi').classList.toggle('hidden', !more);
   if (more) $('end-epi').textContent = C.epiDef(S, C.baseEndingId(S)).teaser;
@@ -741,14 +864,15 @@ function showEnding() {
   ] : [
     ['难度', C.dif(S).n],
     ['结束于', S.turn >= D.TURNS.length ? '21日 深夜' : t.d + '日 ' + t.h],
-    ['合法性', S.leg], ['群众峰值', num(S.peak)], ['倒戈坦克', S.tanks], ['委员会决心', S.res],
-    ['遇难', S.f.assaultBlood ? (dead ? dead + ' 人以上' : '多人') : dead + ' 人'],
+    [C.statName(S, 'leg'), S.leg], [gk ? '白宫前群众峰值' : '群众峰值', num(S.peak)], [C.statName(S, 'tanks'), S.tanks], ['委员会决心', S.res],
+    ['遇难', S.f.assaultBlood || S.lastTh === 'th_fallen' ? (dead ? dead + ' 人以上' : '多人') : dead + ' 人'],
   ];
   $('end-stats').innerHTML = st.map(([a, b]) => '<div>' + a + '<b>' + b + '</b></div>').join('');
   $('end-tags').innerHTML = C.tags(S).map(([a, b]) => '<div title="' + esc(b) + '">' + esc(a) + '</div>').join('');
-  if (!ep) try { // 尾声不重复计一局
-    const rec = JSON.parse(localStorage.getItem('819_stats') || '{"games":0,"wins":0}');
-    rec.games++; if (E.good) rec.wins++; localStorage.setItem('819_stats', JSON.stringify(rec));
+  if (fresh) try { // 尾声、重新回到结局页都不重复计一局
+    const o = JSON.parse(localStorage.getItem('819_stats') || '{}');
+    const rec = { games: (+o.games || 0) + 1, wins: (+o.wins || 0) + (E.good ? 1 : 0) };
+    localStorage.setItem('819_stats', JSON.stringify(rec));
   } catch (e) {}
 }
 $('e-epi').onclick = () => { Snd.select(); startEpi(); };
@@ -762,9 +886,18 @@ document.addEventListener('keydown', e => {
   Snd.unlock();
   const k = e.key;
   if (k === 'Tab') e.preventDefault();
+  // 按住不放的连发只对方向键有用；回车、数字键连发会一路跳过确认和报告
+  if (e.repeat && !/^(Arrow|Page)/.test(k)) return;
   if (modalOpen()) {
     if ($('sd-wh') && (k === '1' || k === '2')) { const b = $(k === '1' ? 'sd-wh' : 'sd-gk'); if (b && b.onclick) b.onclick(); return; }
-    if (k === 'Escape' || k === 'Enter' || k === ' ') { const b = $('mbox').querySelector('[data-def]'); b ? b.click() : closeModal(); }
+    // 长弹窗（纪年、总统令、记录）用方向键和翻页键滚动
+    const body = $('mbox').querySelector('.mbody');
+    const step = { ArrowDown: 60, ArrowUp: -60, PageDown: 320, PageUp: -320, Home: -1e6, End: 1e6 }[k];
+    if (body && step) { e.preventDefault(); body.scrollTop += step; return; }
+    // 总统令：数字键签署第几份
+    if ($('dec-body') && /^[1-9]$/.test(k)) { const row = $('dec-body').children[+k - 1], bt = row && row.querySelector('.btn'); if (bt) bt.click(); return; }
+    if (k === 'Escape') { const b = $('mbox').querySelector('[data-esc], [data-def]'); b ? b.click() : closeModal(); }
+    else if (k === 'Enter' || k === ' ') { const b = $('mbox').querySelector('[data-def]'); if (b) b.click(); else if (!$('mbox').querySelector('[data-esc]')) closeModal(); }
     return;
   }
   if (screen === 's-film') {
@@ -773,7 +906,7 @@ document.addEventListener('keydown', e => {
       else if (k === 'Enter' || k === ' ') { if (filmSel === 0) $('film-play').click(); else $('film-skip0').click(); }
       else if (k === 'Escape') endFilm();
     } else if (k === 'Escape' || k === 'Enter') endFilm();
-    else if (k === ' ') { e.preventDefault(); const v = $('film'); if (v.paused) v.play(); else v.pause(); }
+    else if (k === ' ') { e.preventDefault(); filmToggle(); }
     return;
   }
   if (screen === 's-title') {
@@ -787,6 +920,7 @@ document.addEventListener('keydown', e => {
     if (/^[1-9]$/.test(k)) pickChoice(+k - 1);
     else if (k === 'Enter' || k === ' ') { const n = $('ev-next'); if (n) n.click(); else if ($('ev-choices').children.length === 1) pickChoice(0); }
   } else if (screen === 's-map') {
+    if (endTimer) return;
     const l = C.loc(selLoc);
     if (/^[1-9]$/.test(k)) { const a = C.acts(S, l)[+k - 1]; if (a && C.actStatus(S, l, a).ok) doAct(l, a); }
     else if (k === 'Enter') endTurnClick();

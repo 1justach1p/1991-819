@@ -38,7 +38,7 @@ export const S2Foros: React.FC = () => {
       {/* 戈尔巴乔夫 8 月 20 日在福罗斯别墅里用家用摄像机录下的声明（画面右下是机内日期） */}
       <Sequence from={card}>
         <ArchiveClip src="video/tv_foros_tape.mp4" dur={600} sound={CLIP_SOUND} kb={{ scale: [1.04, 1.12] }} filter={archiveFilter(0.8, 0.95, 1.1, 0.05)} />
-        <Caption text="8月20日，戈尔巴乔夫在福罗斯别墅里录下的声明" delay={6} />
+        <Caption text="8月20日，戈尔巴乔夫在福罗斯别墅里录下的声明" delay={6} backing />
       </Sequence>
       <Sequence from={cutAt - 2} durationInFrames={20}>
         <Audio src={staticFile('sfx/static.wav')} volume={0.3} />

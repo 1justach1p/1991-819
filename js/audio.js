@@ -45,12 +45,16 @@
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     try { ctx = new AC(); } catch (e) { ctx = null; return false; }
-    master = ctx.createGain(); master.gain.value = 0.9;
+    master = ctx.createGain(); master.gain.value = 0.74; // 后面的限幅器自带约 +1.7 dB 的补偿增益，这里相应调低，整体音量不变
     lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4800; lp.Q.value = 0.5;
     musicBus = ctx.createGain(); musicBus.gain.value = MUSIC_GAIN;
     sfxBus = ctx.createGain(); sfxBus.gain.value = SFX_GAIN;
     musicBus.connect(master); sfxBus.connect(master);
-    master.connect(lp); lp.connect(ctx.destination);
+    // 限幅：警报、结束回合的音效叠在紧张的音乐上时峰值会超过 1（实测 1.23），加一个快速压缩器把它挡在 0 dB 以下
+    var lim = null;
+    try { lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 2; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.12; } catch (e) { lim = null; master.gain.value = 0.9; }
+    master.connect(lp);
+    if (lim) { lp.connect(lim); lim.connect(ctx.destination); } else lp.connect(ctx.destination);
     // noise buffer (2 s)
     var len = ctx.sampleRate * 2;
     noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);

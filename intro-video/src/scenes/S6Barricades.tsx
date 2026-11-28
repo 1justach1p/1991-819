@@ -9,7 +9,7 @@ import { chunkAt, hlAt, lineAt, sceneDur, wordAt } from '../lib/timeline';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
-/** 挂钟：从 8月20日 20:00（委员会开会批准计划）起走，旁白说到“凌晨三点”时正好停在 03:00 */
+/** 挂钟：从 1991.08.20 20:00（委员会开会批准计划）起走，旁白说到“凌晨三点”时正好停在 03:00 */
 const ThunderClock: React.FC<{ land: number }> = ({ land }) => {
   const f = useCurrentFrame();
   const t = interpolate(f, [24, land], [20, 27], { ...clamp, easing: Easing.inOut(Easing.cubic) });
@@ -28,7 +28,7 @@ export const S6Barricades: React.FC = () => {
   const l11 = lineAt('l11');
   const thunder = lineAt('l12');
   const tunnel = lineAt('l13');
-  const pT = focusP(f, hlAt('l12', '凌晨三点') - 2); // 对焦到“8月21日 03:00”
+  const pT = focusP(f, hlAt('l12', '凌晨三点') - 2); // 对焦到“1991.08.21 03:00”
   const names = chunkAt('l13', 1);
   const trolley = wordAt('l11', '无轨电车') - 4;
   const body = wordAt('l11', '自己') - 4;
@@ -59,18 +59,18 @@ export const S6Barricades: React.FC = () => {
           <Paper x={900} y={210} w={900} inAt={4} rotate={-1.2}>
             <Soft p={pT}>
               <DocTitle ru="ОПЕРАЦИЯ «ГРОМ»" cn="“雷霆”行动" />
-              <DocLine>目标：俄罗斯联邦最高苏维埃大楼（白宫）</DocLine>
+              <DocLine>目标：俄罗斯苏维埃大厦（白宫）</DocLine>
               <DocLine>兵力：“阿尔法”小组、空降兵、内务部队、坦克连</DocLine>
             </Soft>
             <DocLine style={{ marginTop: 10 }}>
               <Soft inline p={pT}>
                 开始时间：
               </Soft>
-              <b style={{ fontFamily: MONO, fontSize: 40 }}>8月21日 03:00</b>
+              <b style={{ fontFamily: MONO, fontSize: 40 }}>1991.08.21 03:00</b>
             </DocLine>
             <Soft p={pT}>
               <DocLine style={{ marginTop: 10, opacity: 0.75 }}>信号：红色信号弹</DocLine>
-              <div style={{ fontFamily: FANG, fontSize: 20, marginTop: 18, opacity: 0.6 }}>示意：据紧急委员会案起诉书与检察官著作整理</div>
+              <div style={{ fontFamily: FANG, fontSize: 20, marginTop: 18, opacity: 0.6 }}>示意：据紧急委员会案起诉书、检察官著作与当事人回忆整理</div>
             </Soft>
           </Paper>
         </AbsoluteFill>
@@ -80,7 +80,7 @@ export const S6Barricades: React.FC = () => {
         {/* “午夜过后，花园环路的地下隧道里”：当夜隧道的录像，接燃烧的无轨电车 */}
         <Sequence durationInFrames={fire - tunnel}>
           <ArchiveClip src="video/tv_tunnel_night.mp4" dur={fire - tunnel} sound={CLIP_SOUND} kb={{ scale: [1.0, 1.22], y: [0, -2] }} filter={archiveFilter(0.8, 1.15, 1.1, 0.05)} />
-          <Caption text="8月20日深夜，花园环路" delay={4} />
+          <Caption text="8月21日凌晨，花园环路" delay={4} />
         </Sequence>
         <Sequence from={fire - tunnel} durationInFrames={flowers - fire}>
           <ArchiveClip src="video/tv_tunnel_fire.mp4" dur={flowers - fire} kb={{ scale: [1.06, 1.12] }} filter={tape} />
