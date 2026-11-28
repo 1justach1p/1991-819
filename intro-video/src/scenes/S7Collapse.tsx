@@ -1,7 +1,7 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, Easing, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { ArchiveClip, Caption, KenBurns } from '../components/Media';
+import { ArchiveClip, Caption, CLIP_SOUND, KenBurns } from '../components/Media';
 import { WallClock } from '../components/Clock';
 import { DocTitle, focusP, Paper, Soft } from '../components/Paper';
 import { archiveFilter, FANG, MONO } from '../lib/style';
@@ -72,7 +72,7 @@ export const S7Collapse: React.FC = () => {
           <Caption text="8月21日上午，街头的坦克车队" delay={4} />
         </Sequence>
         <Sequence from={rally - l15}>
-          <ArchiveClip src="video/sm_flag_rally.mp4" dur={l16 - rally} kb={{ scale: [1.06, 1.12] }} filter={archiveFilter(0.75, 0.95, 1.1, 0.1)} />
+          <ArchiveClip src="video/sm_flag_rally.mp4" dur={l16 - rally} sound={CLIP_SOUND} kb={{ scale: [1.06, 1.12] }} filter={archiveFilter(0.75, 0.95, 1.1, 0.1)} />
           <Caption text="政变失败后，白宫前" delay={2} />
         </Sequence>
       </Sequence>

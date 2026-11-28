@@ -53,6 +53,33 @@ clipv "$ABC" 1724.0 6.0 tv_tunnel_fire   "$EDGE"                          # 隧�
 clipv "$ABC" 2888.0 12.0 tv_vnukovo      "$EDGE"                          # 8月22日凌晨，伏努科沃机场的戈尔巴乔夫
 
 ffmpeg -y -loglevel error -i "$DL/media/swan10.mp3" -c:a libmp3lame -q:a 2 "$P/audio/swan_lake_no10.mp3"
+
+# 《天鹅湖》：莫斯科大剧院 1983 年的影片版（格里戈罗维奇编导，别斯梅尔特诺娃、波加特廖夫主演，俄罗斯国家广播电视档案馆上传，项目作者提供）
+# 第一集 52:37 起《四小天鹅》的正面全景，抹掉左下角档案馆台标；配乐取同一段，做成电视喇叭的音色
+SL=$(ls "$REF"/*"[jG5xrWcw3cc]".mkv)
+clipv "$SL" 3157.0 7.0 swan_lake_1983 "delogo=x=5:y=384:w=78:h=80,setsar=1"
+ffmpeg -y -loglevel error -ss 3157.0 -i "$SL" -t 7.0 -vn -ac 1 -ar 48000   -af "highpass=f=320,lowpass=f=4200,equalizer=f=1800:t=q:w=1.2:g=4,acompressor=threshold=-24dB:ratio=3:attack=5:release=80,loudnorm=I=-17:TP=-2:LRA=7"   -c:a libmp3lame -q:a 3 "$P/audio/swan_lake_1983_tv.mp3"
+
+# ---------- 录像原声 ----------
+# 只留现场声和俄语原声，统一到 -24 LUFS，影片里再压得很低（见 ArchiveClip 的 sound）。
+# 带英语解说的段落（World Monitor 和 ABC 的大部分镜头）不用原声。
+mkdir -p $P/audio/clip
+snd() { # 源 起点 时长 目标名 [目标响度]
+  local t="$P/audio/clip/_tmp.wav"
+  ffmpeg -y -loglevel error -ss "$2" -i "$1" -t "$3" -vn -ac 1 -ar 48000 -af "highpass=f=80" "$t"
+  local i g
+  i=$(ffmpeg -hide_banner -nostats -i "$t" -af ebur128 -f null - 2>&1 | grep -E "^ +I:" | tail -1 | awk '{print $2}')
+  g=$(python -c "print(round(${5:--24} - ($i), 2))")
+  ffmpeg -y -loglevel error -i "$t" -af "volume=${g}dB,alimiter=limit=0.89:level=false" -c:a libmp3lame -q:a 4 "$P/audio/clip/$4.mp3"
+  rm -f -- "$P/audio/clip/_tmp.wav"
+}
+snd "$ABC" 31.0 12.0 tv_foros_tape          # 戈尔巴乔夫本人的声音（福罗斯录像的同期声）
+snd "$AP"  340.0 9.0 tv_tunnel_night -28    # 隧道夜里的现场声（原录音很轻，少提一点，免得把底噪抬上来）
+snd "$DL/sm1991/30819b.mp4" 69.0 6.0 sm_crowd_wh
+snd "$DL/sm1991/30819b.mp4" 35.8 5.7 sm_trolley_barricade
+snd "$DL/sm1991/30819b.mp4" 50.6 5.2 sm_flowers
+snd "$DL/sm1991/31798a.mp4" 67.5 3.3 sm_flag_rally
+snd "$VR"  94.0 16.0 vremya_reading         # 《时间》节目播音员宣读紧急委员会文件，从电视画面的第一帧起对上口型
 ffmpeg -y -loglevel error -i "$DL/media/gkchp_statement.mp3" -t 40 -c:a libmp3lame -q:a 2 "$P/audio/gkchp_statement.mp3"
 
 # ---------- 合成音效 ----------

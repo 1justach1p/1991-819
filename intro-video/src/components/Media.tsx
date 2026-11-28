@@ -1,5 +1,5 @@
 import React from 'react';
-import { Video } from '@remotion/media';
+import { Audio, Video } from '@remotion/media';
 import { AbsoluteFill, Easing, Img, interpolate, staticFile, useCurrentFrame } from 'remotion';
 import { archiveFilter, SANS } from '../lib/style';
 
@@ -46,7 +46,9 @@ export const ArchiveClip: React.FC<{
   filter?: string;
   kb?: KB;
   playbackRate?: number;
-}> = ({ src, trimBefore = 0, dur, filter = archiveFilter(0.3, 0.8, 1.2, 0.2), kb = { scale: [1.04, 1.12] }, playbackRate = 1 }) => {
+  /** 同期声音量（0–1）。只给保留了现场声或俄语原声的录像用，音频在 public/audio/clip/ 下同名 */
+  sound?: number;
+}> = ({ src, trimBefore = 0, dur, filter = archiveFilter(0.3, 0.8, 1.2, 0.2), kb = { scale: [1.04, 1.12] }, playbackRate = 1, sound = 0 }) => {
   const f = useCurrentFrame();
   const p = interpolate(f, [0, dur], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const x = kb.x ?? [0, 0];
@@ -68,9 +70,19 @@ export const ArchiveClip: React.FC<{
         }}
       />
       <AbsoluteFill style={{ background: 'radial-gradient(ellipse at center, rgba(0,0,0,0) 50%, rgba(0,0,0,0.35) 100%)' }} />
+      {sound > 0 ? (
+        <Audio
+          src={staticFile(src.replace(/^video\//, 'audio/clip/').replace(/\.mp4$/, '.mp3'))}
+          trimBefore={trimBefore}
+          volume={(fr) => sound * interpolate(fr, [0, 6, dur - 6, dur], [0, 1, 1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' })}
+        />
+      ) : null}
     </AbsoluteFill>
   );
 };
+
+/** 录像同期声的统一音量：大约和旁白时被压低的背景音乐一样响 */
+export const CLIP_SOUND = 0.4;
 
 /** 画面标注：一行简短的白字（时间、地点），左上或左下；素材来源统一写在 intro/CREDITS.md */
 export const Caption: React.FC<{ text: string; delay?: number; top?: boolean }> = ({ text, delay = 6, top = false }) => {

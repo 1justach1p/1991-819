@@ -116,14 +116,14 @@ export const Intro: React.FC = () => {
       <Sequence name="pathetique IV" from={vnuk - 10} durationInFrames={ret - vnuk + 30}>
         <Audio src={staticFile('audio/pathetique_4.mp3')} volume={(f) => interpolate(f, [0, 30, ret - vnuk - 10, ret - vnuk + 30], [0, 1, 1, 0], clamp) * ducked(f + vnuk - 10, 0.85, 0.3)} />
       </Sequence>
-      {/* 电视里的《天鹅湖》（HMV 历史录音，公有领域），坦克进城时变成全频 */}
+      {/* 电视里的《四小天鹅》用影片自己的配乐（电视喇叭的音色）；坦克进城时接第 10 号（HMV 历史录音，公有领域），从主题响起处开始 */}
       <Sequence name="swan tv" from={swanTv} durationInFrames={tanks - swanTv}>
-        <Audio src={staticFile('audio/swan_lake_tv.mp3')} volume={(f) => interpolate(f, [0, 20], [0, 0.42], clamp)} />
+        <Audio src={staticFile('audio/swan_lake_1983_tv.mp3')} volume={(f) => interpolate(f, [0, 20], [0, 1], clamp) * ducked(f + swanTv, 0.42, 0.3)} />
       </Sequence>
       <Sequence name="swan full" from={tanks} durationInFrames={swanOut - tanks}>
         <Audio
           src={staticFile('audio/swan_lake_no10.mp3')}
-          trimBefore={tanks - swanTv}
+          trimBefore={75}
           volume={(f) => interpolate(f, [0, 8, swanOut - tanks - 45, swanOut - tanks], [0.3, 1, 1, 0], clamp) * ducked(f + tanks, 0.62, 0.26)}
         />
       </Sequence>

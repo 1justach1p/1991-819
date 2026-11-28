@@ -1,9 +1,9 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { ArchiveClip, Caption, KenBurns } from '../components/Media';
+import { ArchiveClip, Caption, CLIP_SOUND, KenBurns } from '../components/Media';
 import { DocTitle, focusP, Paper, Soft, Typewriter } from '../components/Paper';
-import { SwanLakeScreen, TVSet } from '../components/CRT';
+import { TVSet } from '../components/CRT';
 import { archiveFilter, C, FANG, MONO } from '../lib/style';
 import { chunkAt, hlAt, lineAt, sceneDur } from '../lib/timeline';
 
@@ -84,16 +84,17 @@ export const S3Dawn: React.FC = () => {
       <Sequence from={tv - 6}>
         <AbsoluteFill style={{ opacity: tvIn, background: 'radial-gradient(ellipse at 50% 55%, #1a1612 0%, #070605 70%)' }}>
           <TVSet push={interpolate(f, [tv - 6, sceneDur('dawn')], [0, 0.35], clamp)}>
-            <SwanLakeScreen />
+            {/* 莫斯科大剧院 1983 年影片版《天鹅湖》里的《四小天鹅》；配乐在 Intro.tsx 里同步播放 */}
+            <ArchiveClip src="video/swan_lake_1983.mp4" dur={sceneDur('dawn') - tv + 6} kb={{ scale: [1.0, 1.0] }} filter={archiveFilter(0.8, 1.0, 1.1, 0.05)} />
           </TVSet>
-          <Caption text="8月19日，苏联中央电视台（示意）" delay={10} />
+          <Caption text="《天鹅湖》，莫斯科大剧院" delay={10} />
         </AbsoluteFill>
       </Sequence>
-      {/* 电台声明原声（公有领域），压在旁白下面 */}
-      <Sequence from={l5 - 6} durationInFrames={tv - l5}>
+      {/* 《时间》节目播音员宣读文件的原声：从电视画面第一帧起，对上口型；压在旁白下面，《天鹅湖》出现前淡出 */}
+      <Sequence durationInFrames={tv}>
         <Audio
-          src={staticFile('audio/gkchp_radio.mp3')}
-          volume={(fr) => interpolate(fr, [0, 15, tv - l5 - 30, tv - l5], [0, 0.16, 0.16, 0], clamp)}
+          src={staticFile('audio/clip/vremya_reading.mp3')}
+          volume={(fr) => interpolate(fr, [0, 6, tv - 24, tv], [0, CLIP_SOUND, CLIP_SOUND, 0], clamp)}
         />
       </Sequence>
       <Sequence from={l5 + 6} durationInFrames={40}>

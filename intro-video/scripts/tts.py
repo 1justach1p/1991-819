@@ -3,6 +3,8 @@
 python scripts/tts.py            # 只生成缺失或改过的句子；后期处理每次都重做（很快）
 python scripts/tts.py --force    # 全部重新生成
 
+narration.json 里某一句读得别扭时，可以给它加 "parts"：分成几段各自按完整的句子合成，再拼回一条录音（"partGap" 是段间停顿，默认 0.3 秒）。
+
 输出：
   scripts/tts_raw/lNN.mp3   edge-tts 原始录音（24kHz，96kbps）
   public/tts/lNN.mp3        后期处理后的旁白（48kHz）
@@ -85,6 +87,31 @@ async def synth(text, voice, rate, pitch, fmt, path):
     return words
 
 
+async def synth_parts(parts, voice, rate, pitch, fmt, path, gap):
+    """一句话拆成几段分别合成（每段都按完整的句子念，语调更自然），再拼回一条录音。
+    每段从第一个词开口前一点切到最后一个词念完之后，段与段之间留 gap 秒；逐词时间戳按拼接位置平移。"""
+    words, segs, offset = [], [], 0.0
+    for i, part in enumerate(parts):
+        tmp = '%s.p%d.mp3' % (path, i)
+        w = await synth(part, voice, rate, pitch, fmt, tmp)
+        # 时间戳比实际开口早约 WORD_LAG 秒：开头留到开口前 0.08 秒，结尾留到收音后约 0.15 秒
+        lead = 0.0 if i == 0 else max(0.0, w[0]['start'] + WORD_LAG - 0.08)
+        end = w[-1]['end'] + WORD_LAG + 0.15 if i < len(parts) - 1 else probe_duration(tmp)
+        words += [dict(x, start=x['start'] - lead + offset, end=x['end'] - lead + offset) for x in w]
+        segs.append((tmp, lead, end))
+        offset += end - lead + gap
+    inputs, graph = [], []
+    for i, (tmp, lead, end) in enumerate(segs):
+        inputs += ['-i', tmp]
+        pad = '' if i == len(segs) - 1 else ',apad=pad_dur=%.3f' % gap
+        graph.append('[%d]atrim=start=%.3f:end=%.3f,asetpts=PTS-STARTPTS%s[a%d]' % (i, lead, end, pad, i))
+    graph.append(''.join('[a%d]' % i for i in range(len(segs))) + 'concat=n=%d:v=0:a=1' % len(segs))
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', *inputs, '-filter_complex', ';'.join(graph), '-c:a', 'pcm_s16le', path], check=True)
+    for tmp, _, _ in segs:
+        os.remove(tmp)
+    return words
+
+
 def map_words(text, words):
     """给每个词找到它在原句里的字符位置。"""
     cur = 0
@@ -151,14 +178,22 @@ def main():
         for li, ln in enumerate(sc['lines']):
             n += 1
             lid = 'l%02d' % n
-            raw = os.path.join(RAW, lid + '.mp3')
+            parts = ln.get('parts')  # 可选：分段合成再拼接，拼起来的字要和 text 一致（标点可以不同）
+            if parts:
+                strip = lambda x: re.sub(r'[，。：；、！？—“”《》\s]', '', x)
+                assert strip(''.join(parts)) == strip(ln['text']), (lid, parts)
+            raw = os.path.join(RAW, lid + ('.wav' if parts else '.mp3'))
             path = os.path.join(OUT_AUDIO, lid + '.mp3')
-            key = hashlib.sha1(json.dumps([ln['text'], voice, rate, pitch, fmt]).encode()).hexdigest()
+            gap_parts = ln.get('partGap', 0.3)
+            key = hashlib.sha1(json.dumps([ln['text'], voice, rate, pitch, fmt] + ([parts, gap_parts] if parts else [])).encode()).hexdigest()
             if cache.get(lid, {}).get('key') == key and os.path.exists(raw):
                 words = cache[lid]['words']
             else:
-                print('TTS', lid, ln['text'])
-                words = asyncio.run(synth(ln['text'], voice, rate, pitch, fmt, raw))
+                print('TTS', lid, ' | '.join(parts) if parts else ln['text'])
+                if parts:
+                    words = asyncio.run(synth_parts(parts, voice, rate, pitch, fmt, raw, gap_parts))
+                else:
+                    words = asyncio.run(synth(ln['text'], voice, rate, pitch, fmt, raw))
                 cache[lid] = {'key': key, 'words': words}
             post_process(raw, path)
             dur = probe_duration(path)

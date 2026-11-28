@@ -1,7 +1,7 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
 import { AbsoluteFill, Easing, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
-import { ArchiveClip, Caption } from '../components/Media';
+import { ArchiveClip, Caption, CLIP_SOUND } from '../components/Media';
 import { WallClock } from '../components/Clock';
 import { DocLine, DocTitle, focusP, Paper, Soft } from '../components/Paper';
 import { archiveFilter, C, FANG, MONO, SERIF } from '../lib/style';
@@ -40,11 +40,11 @@ export const S6Barricades: React.FC = () => {
     <AbsoluteFill style={{ background: '#000' }}>
       {/* “数万名市民用无轨电车、钢筋和自己的身体，在白宫四周筑起街垒”：按旁白切四个镜头 */}
       <Sequence durationInFrames={trolley}>
-        <ArchiveClip src="video/sm_crowd_wh.mp4" dur={trolley} kb={{ scale: [1.06, 1.12] }} filter={tape} />
+        <ArchiveClip src="video/sm_crowd_wh.mp4" dur={trolley} sound={CLIP_SOUND} kb={{ scale: [1.06, 1.12] }} filter={tape} />
         <Caption text="8月20日，白宫前" delay={l11} />
       </Sequence>
       <Sequence from={trolley} durationInFrames={body - trolley}>
-        <ArchiveClip src="video/sm_trolley_barricade.mp4" dur={body - trolley} kb={{ scale: [1.06, 1.1] }} filter={tape} />
+        <ArchiveClip src="video/sm_trolley_barricade.mp4" dur={body - trolley} sound={CLIP_SOUND} kb={{ scale: [1.06, 1.1] }} filter={tape} />
       </Sequence>
       <Sequence from={body} durationInFrames={swap - body}>
         <ArchiveClip src="video/tv_defenders.mp4" dur={swap - body} kb={{ scale: [1.06, 1.12] }} filter={tape} />
@@ -79,14 +79,14 @@ export const S6Barricades: React.FC = () => {
       <Sequence from={tunnel}>
         {/* “午夜过后，花园环路的地下隧道里”：当夜隧道的录像，接燃烧的无轨电车 */}
         <Sequence durationInFrames={fire - tunnel}>
-          <ArchiveClip src="video/tv_tunnel_night.mp4" dur={fire - tunnel} kb={{ scale: [1.0, 1.22], y: [0, -2] }} filter={archiveFilter(0.8, 1.15, 1.1, 0.05)} />
+          <ArchiveClip src="video/tv_tunnel_night.mp4" dur={fire - tunnel} sound={CLIP_SOUND} kb={{ scale: [1.0, 1.22], y: [0, -2] }} filter={archiveFilter(0.8, 1.15, 1.1, 0.05)} />
           <Caption text="8月20日深夜，花园环路" delay={4} />
         </Sequence>
         <Sequence from={fire - tunnel} durationInFrames={flowers - fire}>
           <ArchiveClip src="video/tv_tunnel_fire.mp4" dur={flowers - fire} kb={{ scale: [1.06, 1.12] }} filter={tape} />
         </Sequence>
         <Sequence from={flowers - tunnel}>
-          <ArchiveClip src="video/sm_flowers.mp4" dur={dur - flowers} kb={{ scale: [1.06, 1.14] }} filter={tape} />
+          <ArchiveClip src="video/sm_flowers.mp4" dur={dur - flowers} sound={CLIP_SOUND} kb={{ scale: [1.06, 1.14] }} filter={tape} />
         </Sequence>
         <AbsoluteFill style={{ background: 'linear-gradient(90deg, rgba(0,0,0,0.05), rgba(0,0,0,0.55))' }} />
         <div style={{ position: 'absolute', right: 120, top: 360, display: 'flex', flexDirection: 'column', gap: 22 }}>

@@ -3,7 +3,7 @@ import { Audio } from '@remotion/media';
 import { AbsoluteFill, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import { camAt, PLACES, toScreen, USSRMap } from '../components/USSRMap';
 import { focusP } from '../components/Paper';
-import { ArchiveClip, Caption } from '../components/Media';
+import { ArchiveClip, Caption, CLIP_SOUND } from '../components/Media';
 import { archiveFilter } from '../lib/style';
 import { chunkAt, hlAt, lineAt } from '../lib/timeline';
 
@@ -37,7 +37,7 @@ export const S2Foros: React.FC = () => {
       />
       {/* 戈尔巴乔夫 8 月 20 日在福罗斯别墅里用家用摄像机录下的声明（画面右下是机内日期） */}
       <Sequence from={card}>
-        <ArchiveClip src="video/tv_foros_tape.mp4" dur={600} kb={{ scale: [1.04, 1.12] }} filter={archiveFilter(0.8, 0.95, 1.1, 0.05)} />
+        <ArchiveClip src="video/tv_foros_tape.mp4" dur={600} sound={CLIP_SOUND} kb={{ scale: [1.04, 1.12] }} filter={archiveFilter(0.8, 0.95, 1.1, 0.05)} />
         <Caption text="8月20日，戈尔巴乔夫在福罗斯别墅里录下的声明" delay={6} />
       </Sequence>
       <Sequence from={cutAt - 2} durationInFrames={20}>
