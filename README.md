@@ -84,7 +84,7 @@ bash scripts/export_web.sh                            # 压成游戏用的 720p 
 - `js/data_gk.js` 文字内容（委员会一方）
 - `js/data_epi.js` 尾声：隐藏势力夺权之后的事件与结局（两个阵营）
 - `js/core.js` 规则与数值（不依赖界面）
-- `js/art.js`、`js/art_wh.js`、`js/art_city.js`、`js/art_rooms.js`、`js/art_faces_map.js` 程序生成的像素画（场景、头像、地图）。场景照 1991 年 8 月的新闻录像和照片画，每个场景前面的注释写明了依据；找不到照片的（阿尔汉格尔斯克别墅、国防部的会议室）也在注释里注明
+- `js/art.js`、`js/art_wh.js`、`js/art_city.js`、`js/art_rooms.js`、`js/art_faces_map.js` 程序生成的像素画（场景、头像、地图）。场景照 1991 年 8 月的新闻录像和照片画，每个场景前面的注释写明了依据；有两处没有找到事发当时的照片，画的是能找到的最近的依据，注释里写明了：阿尔汉格尔斯科耶的别墅照别墅区现存的同类砖楼和两本回忆录里的描述画，国防部的会议室照 1991 年国防部长办公室和莫斯科军区司令办公室的照片、录像画
 - `js/hints.js` 提示与复盘
 - `js/audio.js` WebAudio 合成的芯片音乐与音效。标题曲是《天鹅湖》组曲 Op.20a 第1首 Scène 第1—26小节，音符取自 IMSLP #917974（E. Gajewski 2024年制作的 MusicXML，CC0；IMSLP 没有注明它的底本），并与尤尔根松1900年首版总谱 IMSLP #247444 核对；`tools/mxl_events.py` + `tools/gen_swan.py` 生成数据
 - `js/game.js` 界面

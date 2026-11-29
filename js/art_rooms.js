@@ -5,8 +5,8 @@
    radio  小型广播间·白色打孔吸音板·开盘录音机·“直播中”红灯
    hall   白宫会议厅·幕布上的国旗·讲台·主席团（1991 年 8 月 21 日的非常会议）
    studio 白宫广播室·沙发上的大提琴家和睡着的卫兵
-   mod    国防部会议室·地图·将军们·吊灯光锥·香烟烟雾
-   dacha  松林中的别墅·两辆黑色伏尔加·晨雾
+   mod    国防部会议室·米白色织物墙面和胡桃木护墙板·铺绿呢的长桌上摊着地图·将军们·香烟烟雾
+   dacha  阿尔汉格尔斯科耶的砖砌双拼别墅·门前的“海鸥”和面包车·晨雾（o.v:'forest' → 林中的政府别墅，照维斯库利画）
    foros  克里米亚福罗斯海岸·白色别墅·地平线上的军舰
    全部为整数像素绘制；柔光只用低透明度叠加。 */
 (function () {
@@ -912,9 +912,14 @@ Art.scene('radio', {
 
 /* ======================================================================
    5. MOD —— 国防部会议室
-   8 月 20 日策划“雷霆”的会和 21 日的部务会议都没有公开的照片，房间的样子没有依据，只是一间普通的苏联机关会议室；
-   人物的军装照亚佐夫等人在室内的照片画：常服是深橄榄绿色，金色的肩章和领花，左胸几排勋略章，浅色衬衫、深色领带——
-   在屋里不戴帽子。
+   8 月 20 日策划“雷霆”的会和 21 日的部务会议本身没有公开的照片，房间照三处当时军方办公室的画面拼起来：
+   · 墙：1991 年秋天沙波什尼科夫（8 月 23 日接任国防部长）在部长办公室里的照片——下半截是深色胡桃木护墙板，
+     上面是米白色暗花织物墙面，中间横一道木线；
+   · 桌子：1991 年 8 月 19 日《时间》节目里莫斯科军区司令加里宁在办公室受访的画面——铺绿呢的长桌，桌上摊着地图；
+     沙波什尼科夫桌上有插着红蓝铅笔的笔筒（标图用）；
+   · 椅子：塔斯社拍的亚佐夫坐在会议桌旁的照片——深色皮面、钉着铜钉的高背椅。
+   以前画的绿罩吊灯和深绿墙纸没有依据，去掉了；光只当作是画面外的顶灯。
+   军装照加里宁那段彩色画面：橄榄色常服，金色肩章和领口的金叶，左胸几排勋略章，衬衫和领带也是橄榄色——在屋里不戴帽子。
    ====================================================================== */
 function modLay(w) {
   const wide = w >= 240, cx = Math.round(w / 2);
@@ -926,7 +931,7 @@ function generalF(c, x, top, yCut, pose) {
   poly(c, [[x - 4, top + 12], [x + 5, top + 12], [x + 10, top + 15], [x + 11, yCut + 2], [x - 10, yCut + 2], [x - 9, top + 15]], UNI);
   R(c, x - 9, top + 16, 1, yCut - top - 14, UNIL);
   R(c, x - 3, top + 11, 7, 2, UNID); P(c, x - 3, top + 12, GOLD); P(c, x + 3, top + 12, GOLD);
-  poly(c, [[x - 1, top + 13], [x + 2, top + 13], [x, top + 17]], '#a8a890'); P(c, x, top + 14, '#2a2a22');
+  poly(c, [[x - 1, top + 13], [x + 2, top + 13], [x, top + 17]], '#727c5a'); P(c, x, top + 14, '#262c1e'); P(c, x, top + 15, '#262c1e');
   R(c, x - 10, top + 13, 5, 2, GOLD); R(c, x + 6, top + 13, 5, 2, GOLD); R(c, x - 10, top + 13, 5, 1, GOLDL); R(c, x + 6, top + 13, 5, 1, GOLDL); P(c, x - 8, top + 14, '#6a5020'); P(c, x + 8, top + 14, '#6a5020');
   P(c, x, top + 19, GOLD); P(c, x, top + 23, GOLD); P(c, x, top + 27, GOLD);
   R(c, x - 3, top + 5, 7, 7, GSKIN); R(c, x - 3, top + 5, 7, 1, GSKIND); R(c, x + 3, top + 6, 1, 6, GSKIND);
@@ -964,31 +969,41 @@ function generalB(c, x, top, s, side, h) {
 Art.scene('mod', {
   base(c, w, h, o) {
     const tod = o.tod || 'day', L = modLay(w), cx = L.cx, { yb, yf, hb, hf } = L;
-    grad(c, 0, 0, w, 92, ['#0a140e', '#122018', '#17281d']);
-    for (let x = 0; x < w; x += 6) A(c, 0.08, x, 0, 1, 92, '#4a6a50');
-    R(c, 0, 0, w, 4, '#070c08'); R(c, 0, 4, w, 1, '#2a3a2c');
-    // 墙上一幅暗色风景油画（不画可辨认的人像或徽记）
-    const px = Math.round(w * 0.2) - 14, py = 18;
-    R(c, px, py, 28, 22, '#6a5226'); R(c, px, py, 28, 1, '#a08040'); R(c, px + 2, py + 2, 24, 18, '#1a1a14');
-    R(c, px + 2, py + 2, 24, 8, '#26281e'); poly(c, [[px + 2, py + 13], [px + 9, py + 8], [px + 15, py + 12], [px + 21, py + 7], [px + 26, py + 11], [px + 26, py + 20], [px + 2, py + 20]], '#141810');
-    R(c, px + 2, py + 16, 24, 1, '#2a2c22');
-    // 窗（宽屏）：厚帘缝里漏出天光
+    // 墙：米白色暗花织物，顶上和中间各横一道胡桃木线
+    const wl = tod === 'day' ? 0.86 : tod === 'night' ? 0.56 : 0.7;
+    grad(c, 0, 0, w, 92, [shade('#8e8872', wl), shade('#a8a28a', wl), shade('#b2ac94', wl)]);
+    for (let y = 8; y < 92; y += 4) for (let x = (y % 8 ? 3 : 1); x < w; x += 6) A(c, 0.06, x, y, 2, 1, '#fff8e0');
+    for (let y = 10; y < 92; y += 8) for (let x = 0; x < w; x += 6) A(c, 0.05, x, y, 1, 2, '#2a2418');
+    const WAL = shade('#44291a', wl + 0.25), WALL = shade('#6a4428', wl + 0.25), WALD = shade('#1e1108', wl + 0.25);
+    R(c, 0, 0, w, 5, WAL); R(c, 0, 5, w, 1, WALL); R(c, 0, 6, w, 1, WALD);
+    R(c, 0, 42, w, 4, WAL); R(c, 0, 42, w, 1, WALL); R(c, 0, 46, w, 1, WALD);
+    // 窗（宽屏）：米白色的纱帘，帘缝里漏出天光
     if (L.wide) {
       const wx = Math.round(w * 0.82), sk = SKY[tod] || SKY.day;
-      for (let i = 0; i < 30; i++) { const f = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(i * 1.15)); R(c, wx - 15 + i, 8, 1, 84, shade('#3a1a16', f)); }
-      R(c, wx - 1, 12, 2, 76, sk[sk.length - 1]); R(c, wx - 1, 12, 2, 20, sk[Math.max(0, sk.length - 2)]);
+      R(c, wx - 17, 8, 34, 84, shade('#2a2620', wl + 0.2));
+      for (let i = 0; i < 30; i++) { const f = 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(i * 1.15)); R(c, wx - 15 + i, 9, 1, 83, mix(shade('#d8d2bc', f * (wl + 0.1)), sk[sk.length - 1], tod === 'day' ? 0.3 : 0.12)); }
+      R(c, wx - 1, 12, 2, 78, sk[sk.length - 1]); R(c, wx - 1, 12, 2, 20, sk[Math.max(0, sk.length - 2)]);
       glow(c, wx, 50, 10, 40, sk[sk.length - 1], 0.12, 3);
-      R(c, wx - 18, 7, 36, 2, '#5a4420');
+      R(c, wx - 19, 6, 38, 3, WAL); R(c, wx - 19, 6, 38, 1, WALL);
     }
     // 护墙板
     wood(c, 0, 92, w, 70, '#2a1a10', 9, true); R(c, 0, 92, w, 2, '#4a3020'); R(c, 0, 94, w, 1, '#120a05');
     for (let x = 6; x < w; x += 40) { R(c, x, 98, 30, 1, '#3a2616'); R(c, x, 98, 1, 50, '#3a2616'); R(c, x + 30, 98, 1, 50, '#140c06'); }
     R(c, 0, 160, w, h - 160, '#100a06');
+    // 桌子后面的高背皮椅：深色皮面，靠背边上一圈铜钉
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) {
+      const kx = Math.round(cx + k * L.sp);
+      if (kx < 14 || kx > w - 14) continue;
+      R(c, kx - 7, 84, 14, yb - 84, '#2a1a12'); R(c, kx - 6, 83, 12, 1, '#2a1a12'); R(c, kx - 7, 84, 1, yb - 84, '#4a3020'); R(c, kx + 6, 84, 1, yb - 84, '#140a06');
+      for (let i = 0; i < 6; i++) P(c, kx - 5 + i * 2, 85, '#b08a40');
+      for (let j = 0; j < 4; j++) { P(c, kx - 6, 88 + j * 5, '#b08a40'); P(c, kx + 5, 88 + j * 5, '#8a6a30'); }
+    }
     // 桌后的三位将军
     const back = [{ x: cx - L.sp, top: 62, pose: 'point' }, { x: cx, top: 66, pose: 'lean' }, { x: cx + L.sp, top: 61, pose: 'cig' }];
     back.forEach(g => generalF(c, g.x, g.top, yb, g.pose));
-    // 桌面 + 地图
-    poly(c, [[cx - hb, yb], [cx + hb, yb], [cx + hf, yf], [cx - hf, yf]], '#3a2414');
+    // 桌面：绿呢，上面摊着地图
+    poly(c, [[cx - hb, yb], [cx + hb, yb], [cx + hf, yf], [cx - hf, yf]], '#1c4633');
+    for (let i = 0; i < hf * 2.4; i++) { const v = hash(i * 3 + 1), y = yb + 1 + Math.floor(v * (yf - yb - 2)), hw = hb + (hf - hb) * v; P(c, Math.round(cx - hw + hash(i * 7 + 2) * 2 * hw), y, hash(i) < 0.5 ? '#265640' : '#143626'); }
     const pal = { paper: ['#d4c79e', '#b8ac86', '#978c6c', '#706750'], forest: ['#8c9c6a', '#74845a', '#5e6c4a', '#465238'], water: ['#7a98b4', '#64829c', '#506c84', '#3c5266'], road: ['#9a5a3a', '#844c30', '#6a3e28', '#52301e'], grid: ['#b8aa84', '#9c906e', '#807658', '#605844'] };
     const RAD = [0.3, 1.1, 1.9, 2.6, 3.5, 4.3, 5.0, 5.8];
     for (let y = yb + 2; y <= yf - 2; y++) {
@@ -1034,15 +1049,14 @@ Art.scene('mod', {
     // 桌沿 + 桌腿
     R(c, cx - hf, yf, hf * 2, 6, '#2a180c'); R(c, cx - hf, yf, hf * 2, 1, '#5a3a22'); R(c, cx - hf, yf + 6, hf * 2, 1, '#120a04');
     for (const lx of [cx - hf + 6, cx + hf - 12]) { R(c, lx, yf + 7, 6, h - yf - 7, '#22140a'); R(c, lx, yf + 7, 1, h - yf - 7, '#4a2e18'); }
-    // 吊灯光锥 + 桌面光池
-    blend(c, 0.07, 'screen', () => poly(c, [[cx - 15, 38], [cx + 15, 38], [cx + hb + 22, yb + 20], [cx - hb - 22, yb + 20]], '#e8c880'));
-    blend(c, 0.06, 'screen', () => poly(c, [[cx - 10, 38], [cx + 10, 38], [cx + hb * 0.6, yb + 20], [cx - hb * 0.6, yb + 20]], '#ffe0a0'));
+    // 笔筒：插着标图用的红蓝铅笔
+    for (const [mu, mv] of [[0.1, 0.1], [0.9, 0.12]]) {
+      const q = mp(L, mu, mv), qx = Math.round(q[0]), qy = Math.round(q[1]);
+      R(c, qx - 1, qy - 4, 4, 4, '#6a4a2a'); R(c, qx - 1, qy - 4, 1, 4, '#8a6a40'); R(c, qx - 1, qy - 7, 1, 3, '#c02a20'); R(c, qx, qy - 8, 1, 4, '#2a4ab0'); R(c, qx + 1, qy - 6, 1, 2, '#d8c040'); R(c, qx + 2, qy - 7, 1, 3, '#c02a20');
+    }
+    // 顶灯在画面外：桌面上一片光，墙的上半截也被照亮一些
     dglow(c, cx, (yb + yf) / 2 + 2, hb * 1.0, 24, '#ffe0a0', 0.4, 1.3);
-    // 吊灯
-    line(c, cx, 0, cx, 22, '#0a0a0a');
-    for (let j = 0; j <= 14; j++) { const hw = Math.round(3 + j * 0.85 + (j > 10 ? (j - 10) * 0.8 : 0)); R(c, cx - hw, 22 + j, hw * 2 + 1, 1, j < 3 ? '#2a4a36' : shade('#1c3426', 1 - j * 0.025)); P(c, cx - hw, 22 + j, '#3e6a4c'); }
-    R(c, cx - 18, 37, 37, 1, '#c8b070'); R(c, cx - 4, 38, 9, 2, '#fff0c0');
-    glow(c, cx, 39, 24, 6, '#fff0c0', 0.3, 3);
+    dglow(c, cx, 0, Math.min(w * 0.6, 130), 70, '#fff0c8', 0.16, 1.4);
     // 前景两位将军（背影）
     if (L.wide) { generalB(c, Math.round(w * 0.075), 50, 1.7, 1, h); generalB(c, Math.round(w * 0.925), 54, 1.6, -1, h); }
     else generalB(c, Math.round(w * 0.1), 52, 1.6, 1, h);
@@ -1063,16 +1077,27 @@ Art.scene('mod', {
 });
 
 /* ======================================================================
-   6. DACHA —— 松林中的别墅，清晨
+   6. DACHA —— 阿尔汉格尔斯科耶政府别墅区，叶利钦住的那栋砖楼（o.v === 'forest' → 林中的政府别墅）
+   位置：卡卢加公路出环城路 10 公里的政府别墅区“阿尔汉格尔斯科耶”（今总统事务管理局“阿尔汉格尔斯科耶疗养综合体”，
+     索先卡河与杰斯纳河交汇处的一片针叶、混交林），不是西郊那座阿尔汉格尔斯科耶庄园。
+   房子：奈娜·叶利钦娜《私人生活》里写的是“两层的砖房，一栋住两家”，警卫很少，别墅区完全敞开，周围有苹果园和小河，
+     温室里的番茄熟了，哈斯布拉托夫的别墅就在对面；科尔扎科夫《从黎明到黄昏》：叶利钦住砖房，他自己住旁边的木房。
+     样式照别墅区官网（ok-arhangelskoe.ru）上“砖砌双拼别墅”和“木别墅”的照片：浅黄色面砖、平屋顶，
+     二层是带实心砖栏板的内凹阳台，悬挑在一层入口上方，两个体块前后错开，屋顶有电视天线；木别墅漆成蓝绿色、白色线脚。
+     没有找到这栋房子 1991 年的照片，所以画的是别墅区现存的同类建筑。
+   8月19日早晨（科尔扎科夫、奈娜的回忆）：总统的“海鸥”开到门廊前，决定挂着俄罗斯的旗子公开走；
+     家里人后来坐一辆“拉菲克”面包车离开；从大门到公路是三公里密林，“阿尔法”就藏在树后——所以画面是从林子边上望过去的。
+   o.v === 'forest'：尾声里三个共和国签字的林中别墅，照别洛韦日森林的政府别墅“维斯库利”1991 年 12 月的照片画：
+     米白色两层楼，正中两层高的方柱门廊，门廊里的墙是砖红色，二层阳台上挂着三面旗，屋顶正中一座带窗的小塔楼和旗杆，
+     台阶两侧是多头的铸铁路灯。
    ====================================================================== */
-function dachaLay(w) { const hw = Math.min(92, Math.round(w * 0.54)); return { gy: 130, hw, hx: Math.round(w / 2 - hw / 2), eaveY: 82, roofY: 66, cx: Math.round(w / 2) }; }
-const dachaChim = L => ({ x: L.cx + Math.round(L.hw * 0.22), y: L.roofY - 9 }); // 烟囱顶
+function dachaLay(w) { const hw = Math.min(112, Math.round(w * 0.7)); return { gy: 134, hw, hx: Math.round(w / 2 - hw / 2), top: 98, cx: Math.round(w / 2) }; }
 function treeline(c, w, base, hmin, hmax, col, seed, dens) {
   const r = rng(seed);
   for (let x = -8; x < w + 8; x += 2 + Math.floor(r() * 5 / dens)) {
     const hh = hmin + Math.floor(r() * (hmax - hmin));
-    if (r() < 0.88) { const wm = hh * 0.2; for (let j = 0; j < hh; j++) { const p = j / hh, hw = Math.round(wm * p * (0.7 + ((j % 5) / 5) * 0.45)); R(c, x - hw, base - hh + j, hw * 2 + 1, 1, col); } }
-    else { R(c, x, base - hh, 1, hh, col); const n = 3 + Math.floor(r() * 3); for (let i = 0; i < n; i++) fillEllipse(c, x + Math.round((r() - 0.5) * 6), base - hh + 2 + Math.round(r() * hh * 0.25), 2 + Math.round(r() * 2), 2, col); }
+    if (r() < 0.6) { const wm = hh * 0.2; for (let j = 0; j < hh; j++) { const p = j / hh, hw = Math.round(wm * p * (0.7 + ((j % 5) / 5) * 0.45)); R(c, x - hw, base - hh + j, hw * 2 + 1, 1, col); } }
+    else { R(c, x, base - hh, 1, hh, col); const n = 4 + Math.floor(r() * 4); for (let i = 0; i < n; i++) fillEllipse(c, x + Math.round((r() - 0.5) * 9), base - hh + 2 + Math.round(r() * hh * 0.45), 3 + Math.round(r() * 3), 2 + Math.round(r() * 2), col); }
   }
 }
 function bigPine(c, x, yb, lk, seed, warm) {
@@ -1094,10 +1119,30 @@ function spruce(c, x, yb, hh, col, lit) {
   }
   R(c, x, yb, 1, 2, '#1a100a');
 }
+/* 白桦：白树干上有黑色的横纹，树冠是几团往下垂的叶子 */
+function birch(c, x, yb, hh, lk, seed, tw) {
+  const r = rng(seed), bark = shade('#dcd8ca', lk), barkS = shade('#9c988a', lk), barkD = shade('#221e1a', lk);
+  const leafD = shade('#1e3018', lk), leaf = shade('#36522a', lk), leafL = shade('#587638', lk);
+  tw = tw || 2;
+  const th = Math.round(hh * 0.86), ty = yb - th;
+  R(c, x, ty, tw, th, bark); R(c, x + tw - 1, ty, 1, th, barkS);
+  for (let y = ty + 2; y < yb; y += 2 + Math.floor(r() * 4)) R(c, x + Math.floor(r() * tw), y, 1 + (tw > 2 && r() < 0.5 ? 1 : 0), 1, barkD);
+  const n = Math.max(5, Math.round(hh / 4));
+  const blob = (col, k, rr) => { for (let i = 0; i < n; i++) { const p = r(), yy = yb - hh + p * hh * 0.58, sp = hh * (0.07 + p * 0.16); fillEllipse(c, x + tw / 2 + (r() - 0.5) * 2 * sp + k, yy - k, rr + r() * 3, rr * 0.6 + r() * 2, col); } };
+  blob(leafD, 0, 3); blob(leaf, 0, 2.5); blob(leafL, 1, 1.5);
+  for (let i = 0; i < 4; i++) { const xx = Math.round(x + (r() - 0.5) * hh * 0.3), y0 = Math.round(yb - hh * (0.45 + r() * 0.2)); R(c, xx, y0, 1, 3 + Math.floor(r() * 5), leaf); }
+}
+/* 苹果树：矮，圆树冠，八月里挂着果子 */
+function appleTree(c, x, yb, lk, seed) {
+  const r = rng(seed), leaf = shade('#2c4424', lk), leafL = shade('#48622e', lk);
+  R(c, x, yb - 7, 1, 7, shade('#3a2a1c', lk)); line(c, x, yb - 5, x - 3, yb - 9, shade('#3a2a1c', lk)); line(c, x, yb - 6, x + 3, yb - 10, shade('#3a2a1c', lk));
+  fillEllipse(c, x, yb - 11, 7, 5, leaf); fillEllipse(c, x - 2, yb - 12, 4, 3, leafL);
+  for (let i = 0; i < 6; i++) P(c, x + Math.round((r() - 0.5) * 11), yb - 11 + Math.round((r() - 0.3) * 6), shade(r() < 0.5 ? '#c24a32' : '#d6a23a', lk));
+}
 function volga(c, x, y, dir, skyc, lights) {
   const X = i => dir > 0 ? x + 35 - i : x + i;
   const run = (i0, i1, r, col) => { const a = X(i0), b = X(i1); R(c, Math.min(a, b), y - r, Math.abs(b - a) + 1, 1, col); };
-  const B = '#0a0a0e', BL = mix('#2a2c36', skyc, 0.35), G = mix(skyc, '#000', 0.55), CH = '#8a8a90';
+  const B = '#0a0a0e', BL = mix('#2a2c36', skyc, 0.35), G = mix(skyc, '#0a0c12', 0.74), CH = '#8a8a90';
   c.globalAlpha = 0.5; fillEllipse(c, x + 18, y + 1, 21, 2, '#000'); c.globalAlpha = 1;
   for (let r = 3; r <= 7; r++) run(1, 35, r, B);
   run(2, 34, 8, BL); run(2, 34, 2, '#050507');
@@ -1112,76 +1157,223 @@ function volga(c, x, y, dir, skyc, lights) {
   P(c, X(3), y - 9, CH); P(c, X(17), y - 8, CH); P(c, X(23), y - 8, CH);
   if (lights) glow(c, X(-2), y - 6, 6, 3, '#f0e8b0', 0.3, 2);
 }
+/* ГАЗ-14“海鸥”：6.1 米长的黑色三厢轿车，车身很低，侧面三扇窗，前后都是镀铬保险杠。车头朝左；flag → 右前翼子板上的小三色旗 */
+function chaika(c, x, y, skyc, lights, flag) {
+  const run = (i0, i1, r, col) => R(c, x + i0, y - r, i1 - i0 + 1, 1, col);
+  const B = '#08080c', BL = mix('#30323c', skyc, 0.4), G = mix(skyc, '#0a0c12', 0.74), CH = '#9a9aa0';
+  c.globalAlpha = 0.5; fillEllipse(c, x + 22, y + 1, 25, 2, '#000'); c.globalAlpha = 1;
+  for (let r = 3; r <= 6; r++) run(1, 43, r, B);
+  run(1, 43, 7, BL); run(2, 42, 2, '#040406');                    // 腰线的高光、底边
+  run(14, 32, 8, B); run(15, 31, 9, B); run(15, 31, 10, B); run(16, 30, 11, BL);   // 车厢、车顶
+  for (const [a, b] of [[16, 19], [21, 25], [27, 30]]) { run(a, b, 9, G); run(a, b, 10, G); }
+  P(c, x + 17, y - 10, mix(G, '#ffffff', 0.3));
+  for (const wi of [8, 35]) { run(wi - 3, wi + 3, 4, '#000'); run(wi - 2, wi + 2, 5, '#000'); fillEllipse(c, x + wi, y - 2, 2.5, 2.5, '#050505'); P(c, x + wi, y - 2, CH); }
+  run(-1, 1, 3, CH); run(-1, 1, 4, CH); run(43, 45, 3, CH); run(43, 45, 4, CH);     // 保险杠
+  run(4, 40, 5, '#3c3c44');                                                         // 侧面的镀铬饰条
+  P(c, x, y - 6, lights ? '#f4ecb8' : '#b8b8a8'); P(c, x + 1, y - 6, lights ? '#f4ecb8' : '#b8b8a8'); P(c, x + 44, y - 6, '#9a1414');
+  P(c, x + 20, y - 7, CH); P(c, x + 26, y - 7, CH);
+  if (lights) glow(c, x - 3, y - 6, 7, 3, '#f0e8b0', 0.3, 2);
+  if (flag) { R(c, x + 5, y - 12, 1, 5, CH); R(c, x + 6, y - 12, 4, 1, '#e8e8e8'); R(c, x + 6, y - 11, 4, 1, '#2a4ea8'); R(c, x + 6, y - 10, 4, 1, '#c82828'); }
+}
+/* РАФ-2203“拉菲克”面包车：车头朝左 */
+function rafik(c, x, y, lk, skyc) {
+  const body = shade('#d6cfb8', lk), bodyD = shade('#8e8872', lk), G = mix(skyc, '#0a0c12', 0.74);
+  c.globalAlpha = 0.5; fillEllipse(c, x + 15, y + 1, 17, 2, '#000'); c.globalAlpha = 1;
+  R(c, x + 1, y - 13, 29, 11, body); R(c, x, y - 9, 1, 6, body); R(c, x + 2, y - 14, 26, 1, bodyD);
+  R(c, x + 1, y - 3, 29, 1, bodyD); R(c, x + 1, y - 7, 29, 1, shade('#b4543c', lk));   // 车身中间一道红漆线
+  R(c, x + 2, y - 12, 4, 4, G); for (let i = 0; i < 4; i++) R(c, x + 8 + i * 5, y - 12, 4, 4, G);
+  P(c, x + 3, y - 12, mix(G, '#ffffff', 0.3));
+  for (const wi of [6, 24]) { fillEllipse(c, x + wi, y - 2, 2.5, 2.5, '#050505'); P(c, x + wi, y - 2, '#8a8a90'); }
+  P(c, x, y - 5, '#b8b8a8'); R(c, x - 1, y - 3, 2, 1, '#8a8a90');
+}
+/* 站着的人：gun → 胸前横着一支自动步枪 */
+function dman(c, x, yb, hh, coat, lk, gun) {
+  const skin = shade('#c8a084', lk), legs = shade('#1c1c22', lk), hd = Math.max(2, Math.round(hh * 0.2));
+  R(c, x, yb - hh, 2, hd, skin); R(c, x, yb - hh, 2, 1, shade('#2a2018', lk));
+  R(c, x - 1, yb - hh + hd, 4, Math.round(hh * 0.42), coat);
+  R(c, x - 1, yb - hh + hd + Math.round(hh * 0.42), 2, hh - hd - Math.round(hh * 0.42), legs); R(c, x + 1, yb - hh + hd + Math.round(hh * 0.42), 2, hh - hd - Math.round(hh * 0.42), legs);
+  R(c, x, yb - Math.round(hh * 0.3), 1, Math.round(hh * 0.3), shade('#0a0a0e', lk));
+  if (gun) { line(c, x - 2, yb - hh + hd + 3, x + 3, yb - hh + hd + 1, '#08080a'); P(c, x + 1, yb - hh + hd + 3, '#08080a'); }
+}
+/* 砖砌双拼别墅的一个体块。door: -1 入口靠左，1 靠右 */
+function arkBlock(c, x, top, w, base, door, lk, warm, lit, skyc, seed) {
+  const brick = shade(warm ? '#d2ae7a' : '#c8aa7c', lk), brickL = shade('#e6c896', lk), brickD = shade('#94784f', lk), brickS = shade('#6c5638', lk);
+  const cope = shade('#2e2620', lk), mid = top + Math.round((base - top) * 0.5), r = rng(seed);
+  c.globalAlpha = 0.35; R(c, x - 2, base - 1, w + 4, 3, '#000'); c.globalAlpha = 1;
+  // 二层：整面砖墙，中间一个很宽的内凹阳台，下半截是实心的砖栏板
+  R(c, x, top, w, mid - top, brick);
+  for (let i = 0; i < w * 1.1; i++) P(c, x + Math.floor(r() * w), top + Math.floor(r() * (mid - top)), r() < 0.5 ? brickL : brickD);
+  R(c, x, top, 1, mid - top, brickL); R(c, x + w - 1, top, 1, mid - top, brickD);
+  R(c, x - 1, top - 1, w + 2, 1, cope); R(c, x - 1, top, w + 2, 1, shade('#5a4a3a', lk));
+  const lx = x + Math.round(w * 0.13), lw = Math.round(w * 0.74), ly = top + 4, lh = mid - top - 4 - 6;
+  R(c, lx, ly, lw, lh, shade('#3e3226', lk)); R(c, lx, ly, lw, 2, shade('#1a1612', lk)); R(c, lx, ly, 2, lh, shade('#241e18', lk));
+  // 阳台里面：门、窗，早晨亮着灯
+  const wx = lx + Math.round(lw * (door < 0 ? 0.52 : 0.14)), ww = Math.round(lw * 0.34);
+  R(c, wx - 1, ly + 2, ww + 2, lh - 2, shade('#d8d2c2', lk)); R(c, wx, ly + 3, ww, lh - 3, lit ? '#e2a85c' : mix(skyc, '#0c1014', 0.6));
+  if (lit) { R(c, wx, ly + 3, ww, 1, '#f4d498'); R(c, wx + Math.floor(ww / 2), ly + 3, 1, lh - 3, shade('#d8d2c2', lk)); }
+  const dx0 = lx + Math.round(lw * (door < 0 ? 0.2 : 0.66));
+  R(c, dx0 - 1, ly + 2, 6, lh - 2, shade('#d8d2c2', lk)); R(c, dx0, ly + 3, 4, lh - 3, lit ? '#c88a48' : mix(skyc, '#0c1014', 0.7));
+  R(c, lx, ly + lh, lw, 1, brickL);                                 // 栏板顶上的受光面
+  // 二层挑出来，在一层墙上投下一道影子
+  R(c, x, mid, w, 2, brickS);
+  // 一层：墙面退在后面，两头是承重的砖墩
+  R(c, x + 3, mid + 2, w - 6, base - mid - 4, brickD);
+  for (let i = 0; i < w * 0.5; i++) P(c, x + 3 + Math.floor(r() * (w - 6)), mid + 3 + Math.floor(r() * (base - mid - 6)), brickS);
+  R(c, x, mid + 2, 3, base - mid - 2, brick); R(c, x, mid + 2, 1, base - mid - 2, brickL); R(c, x + w - 3, mid + 2, 3, base - mid - 2, brick); R(c, x + w - 1, mid + 2, 1, base - mid - 2, brickD);
+  const frame = shade('#dcd6c6', lk), dk = door < 0 ? x + Math.round(w * 0.16) : x + w - Math.round(w * 0.16) - 6;
+  R(c, dk - 1, mid + 4, 8, base - mid - 6, frame); R(c, dk, mid + 5, 6, base - mid - 7, shade('#3a2416', lk)); R(c, dk + 1, mid + 6, 4, 3, lit ? '#d8a058' : mix(skyc, '#0c1014', 0.6));
+  P(c, dk + (door < 0 ? 4 : 1), mid + 11, shade('#c8b070', lk));
+  for (const p of door < 0 ? [0.5, 0.76] : [0.24, 0.5]) {
+    const gx = x + Math.round(w * p) - 3, on = lit && p !== 0.5;
+    R(c, gx - 1, mid + 4, 8, 11, frame); R(c, gx, mid + 5, 6, 9, on ? '#e2a85c' : mix(skyc, '#0c1014', 0.6));
+    R(c, gx + 3, mid + 5, 1, 9, frame); if (on) R(c, gx, mid + 5, 6, 1, '#f4d498'); else P(c, gx + 1, mid + 6, mix(skyc, '#ffffff', 0.25));
+    R(c, gx - 1, mid + 15, 8, 1, shade('#a8a290', lk));
+  }
+  // 勒脚、门廊的台阶和栏杆
+  R(c, x, base - 2, w, 2, shade('#4a4640', lk)); R(c, x, base - 2, w, 1, shade('#6a655c', lk));
+  R(c, dk - 3, base - 3, 12, 2, shade('#8a857a', lk)); R(c, dk - 4, base - 1, 14, 2, shade('#6e695f', lk));
+  R(c, dk - 3, base - 8, 1, 6, shade('#2a2622', lk)); R(c, dk + 8, base - 8, 1, 6, shade('#2a2622', lk));
+  if (lit) { P(c, dk + 3, mid + 3, '#fff0c4'); glow(c, dk + 3, mid + 8, 9, 9, '#f0c070', 0.16, 3); glow(c, wx + ww / 2, ly + lh / 2, ww, lh, '#f0a850', 0.14, 3); }
+  return { mid, dk, lx, lw, ly, lh };
+}
+/* 蓝绿色的木别墅（科尔扎科夫住的那种）：两层，白色线脚，坡屋顶，转角一圈玻璃晒台。远景，只画个大概 */
+function woodDacha(c, x, base, lk, lit) {
+  const wall = shade('#6fae9f', lk), wallD = shade('#4a8477', lk), trim = shade('#e4e2d8', lk), roof = shade('#5a3a30', lk);
+  R(c, x, base - 24, 40, 24, wall); for (let y = base - 22; y < base; y += 3) R(c, x, y, 40, 1, wallD);
+  poly(c, [[x - 3, base - 23], [x + 43, base - 23], [x + 34, base - 33], [x + 6, base - 33]], roof); R(c, x - 3, base - 24, 46, 1, trim);
+  R(c, x, base - 12, 40, 1, trim); R(c, x, base - 24, 1, 24, trim); R(c, x + 39, base - 24, 1, 24, trim);
+  for (const [wx, wy] of [[5, 20], [17, 20], [29, 20], [29, 9]]) { R(c, x + wx - 1, base - wy - 1, 7, 8, trim); R(c, x + wx, base - wy, 5, 6, lit && wx === 17 ? '#e0a458' : shade('#22303a', lk)); R(c, x + wx + 2, base - wy, 1, 6, trim); }
+  R(c, x + 2, base - 10, 20, 10, shade('#22303a', lk)); for (let i = 0; i <= 5; i++) R(c, x + 2 + i * 4, base - 10, 1, 10, trim); R(c, x + 2, base - 6, 21, 1, trim);
+}
+/* 温室：矮矮的一排玻璃 */
+function greenhouse(c, x, base, lk) {
+  const fr = shade('#d8d6cc', lk), gl = shade('#7a9a94', lk), glL = shade('#a8c4bc', lk);
+  poly(c, [[x, base - 5], [x + 30, base - 5], [x + 26, base - 10], [x + 4, base - 10]], gl); R(c, x, base - 5, 30, 5, gl);
+  for (let i = 0; i <= 6; i++) R(c, x + i * 5, base - 5, 1, 5, fr); R(c, x, base - 5, 31, 1, fr); line(c, x, base - 5, x + 4, base - 10, fr); line(c, x + 30, base - 5, x + 26, base - 10, fr); R(c, x + 4, base - 10, 23, 1, fr);
+  for (let i = 0; i < 5; i++) P(c, x + 3 + i * 5, base - 8, glL);
+  for (let i = 0; i < 7; i++) P(c, x + 2 + i * 4, base - 2, shade(i % 2 ? '#b83a2a' : '#4a6a32', lk));       // 里面的番茄
+}
+/* 维斯库利：米白色两层楼，方柱门廊，屋顶上一座带窗的小塔楼 */
+function viskuli(c, w, h, L, lk, lit, skyc) {
+  const { gy, cx } = L, bw = Math.min(124, Math.round(w * 0.78)), bx = Math.round(cx - bw / 2), top = 94, base = gy - 1, mid = top + Math.round((base - top) * 0.5);
+  const wall = shade('#e8dec6', lk), wallL = shade('#f6eedc', lk), wallD = shade('#b8ae96', lk), wallS = shade('#8a826e', lk), roof = shade('#4a544e', lk), terra = shade('#a25a40', lk), terraD = shade('#6e3a2a', lk);
+  c.globalAlpha = 0.4; R(c, bx - 3, base, bw + 6, 3, '#000'); c.globalAlpha = 1;
+  // 屋顶和塔楼
+  poly(c, [[bx - 3, top], [bx + bw + 3, top], [bx + bw - 10, top - 6], [bx + 10, top - 6]], roof);
+  const tw2 = 28, tx = cx - tw2 / 2;
+  R(c, tx, top - 20, tw2, 15, wall); R(c, tx - 1, top - 21, tw2 + 2, 2, wallL); R(c, tx - 1, top - 6, tw2 + 2, 1, wallD); R(c, tx + tw2 - 1, top - 19, 1, 13, wallD);
+  for (let i = 0; i < 4; i++) { const gx = tx + 3 + i * 6; R(c, gx, top - 17, 4, 8, lit && (i === 1 || i === 2) ? '#e0a860' : mix(skyc, '#0c1014', 0.55)); R(c, gx + 2, top - 17, 1, 8, wallD); }
+  R(c, tx + 2, top - 23, tw2 - 4, 1, wallS); for (let i = 0; i < 7; i++) P(c, tx + 2 + i * 4, top - 24, wallS);
+  R(c, cx, top - 36, 1, 13, shade('#2a2a2a', lk));
+  // 主体
+  R(c, bx, top, bw, base - top, wall);
+  R(c, bx, top, 1, base - top, wallL); R(c, bx + bw - 1, top, 1, base - top, wallD);
+  R(c, bx - 2, top, bw + 4, 2, wallL); R(c, bx - 2, top + 2, bw + 4, 1, wallS); R(c, bx, mid, bw, 1, wallD);
+  R(c, bx, base - 3, bw, 3, shade('#9a927e', lk));
+  const pw = 46, px = cx - pw / 2;
+  const win = (gx, gy2, on) => { R(c, gx - 2, gy2 - 2, 10, 14, wallL); R(c, gx - 2, gy2 + 11, 10, 1, wallS); R(c, gx - 3, gy2 - 3, 12, 1, wallD); R(c, gx, gy2, 6, 10, on ? '#e2a85c' : mix(skyc, '#0c1014', 0.55)); R(c, gx + 3, gy2, 1, 10, wallL); R(c, gx, gy2 + 3, 6, 1, wallL); if (on) glow(c, gx + 3, gy2 + 5, 7, 8, '#f0a850', 0.12, 3); };
+  const side = Math.round((bw - pw) / 2);
+  for (const k of [0.27, 0.72]) for (const s of [0, 1]) { const gx = (s ? px + pw : bx) + Math.round(side * k) - 3; win(gx, top + 5, lit && (s ? k < 0.5 : k > 0.5)); win(gx, mid + 4, lit && s === 0 && k < 0.5); }
+  // 门廊：退进去的砖红色墙面、二层阳台、四根方柱
+  R(c, px, top + 3, pw, base - top - 3, terra); R(c, px, top + 3, pw, 2, terraD); R(c, px, top + 3, 2, base - top - 3, terraD);
+  R(c, cx - 4, base - 15, 9, 15, shade('#5a2c20', lk)); R(c, cx - 3, base - 14, 3, 13, shade('#7a3c2a', lk)); R(c, cx + 1, base - 14, 3, 13, shade('#7a3c2a', lk)); R(c, cx - 5, base - 16, 11, 1, wallL);
+  R(c, cx - 3, top + 7, 7, mid - top - 9, lit ? '#e2a85c' : mix(skyc, '#0c1014', 0.55)); R(c, cx, top + 7, 1, mid - top - 9, wallL);
+  for (const k of [-13, 12]) { R(c, cx + k - 2, top + 8, 5, mid - top - 10, lit && k < 0 ? '#d89a50' : mix(skyc, '#0c1014', 0.6)); R(c, cx + k - 2, mid + 5, 5, 9, mix(skyc, '#0c1014', 0.6)); }
+  R(c, px + 2, mid - 1, pw - 4, 2, wallL); R(c, px + 2, mid + 1, pw - 4, 1, wallS);
+  for (let i = 0; i < pw - 6; i += 2) P(c, px + 3 + i, mid - 3, wallL); R(c, px + 2, mid - 4, pw - 4, 1, wallL);
+  for (const k of [3, 11, pw - 14, pw - 6]) { R(c, px + k, top + 3, 3, base - top - 3, wall); R(c, px + k, top + 3, 1, base - top - 3, wallL); R(c, px + k + 2, top + 3, 1, base - top - 3, wallD); R(c, px + k - 1, top + 3, 5, 1, wallL); R(c, px + k - 1, base - 2, 5, 2, wallD); }
+  // 阳台上的三面旗：俄罗斯、乌克兰、白俄罗斯
+  [['#e8e8e8', '#2a4ea8', '#c82828'], ['#2a5ab8', '#2a5ab8', '#e8c838'], ['#e8e8e8', '#c82828', '#e8e8e8']].forEach((f3, i) => { const fx = cx - 9 + i * 7; R(c, fx + 1, mid - 9, 1, 6, shade('#3a3a3a', lk)); f3.forEach((col, j) => R(c, fx + 2, mid - 9 + j, 3, 1, shade(col, Math.min(1, lk + 0.25)))); });
+  // 台阶、两侧的栏杆和三头的铸铁路灯
+  for (let i = 0; i < 3; i++) R(c, px - 2 - i * 2, base + i, pw + 4 + i * 4, 1, shade(i % 2 ? '#8a8474' : '#a8a290', lk));
+  for (const s of [-1, 1]) {
+    const lx = cx + s * (pw / 2 + 12);
+    R(c, lx, base - 17, 1, 20, shade('#1c1c1e', lk)); R(c, lx - 3, base - 15, 7, 1, shade('#1c1c1e', lk)); R(c, lx - 1, base + 2, 3, 1, shade('#1c1c1e', lk));
+    for (const d of [-3, 0, 3]) { const ly = base - (d ? 17 : 20); R(c, lx + d, ly, 1, 2, lit ? '#fff0c0' : shade('#c8c8b8', lk)); if (lit) glow(c, lx + d, ly + 1, 6, 6, '#f4dc98', 0.22, 3); }
+  }
+  return { bx, bw, base };
+}
 Art.scene('dacha', {
   base(c, w, h, o) {
-    const tod = o.tod || 'dawn', L = dachaLay(w), { gy, hx, hw, eaveY, roofY, cx } = L, sk = SKY[tod] || SKY.dawn;
-    const lk = tod === 'day' ? 1 : tod === 'night' ? 0.45 : tod === 'dusk' ? 0.62 : 0.72, warm = tod === 'dawn' || tod === 'dusk', litWin = tod !== 'day';
+    const forest = o.v === 'forest', tod = o.tod || 'dawn', L = dachaLay(w), { gy, hx, hw, top, cx } = L, sk = SKY[tod] || SKY.dawn, skyc = sk[sk.length - 1];
+    const lk = tod === 'day' ? 1 : tod === 'night' ? 0.45 : tod === 'dusk' ? 0.62 : 0.74, warm = tod === 'dawn' || tod === 'dusk', litWin = tod !== 'day', wide = w > 200;
     grad(c, 0, 0, w, gy + 4, sk);
     if (tod === 'night') { const r = rng(8); for (let i = 0; i < w * gy / 220; i++) P(c, r() * w, r() * gy * 0.6, r() < 0.2 ? '#8a8fa8' : '#3a3e52'); }
     if (warm) dglow(c, w * 0.72, gy - 8, 110, 50, '#e0905a', 0.3, 1.5);
     const fcol = mix(sk[sk.length - 2], '#0c1410', 0.55);
-    treeline(c, w, gy + 2, 30, 60, fcol, 11, 0.6);
-    blend(c, 0.12, 'screen', () => R(c, 0, gy - 24, w, 26, sk[sk.length - 1]));
-    treeline(c, w, gy + 4, 44, 88, mix(fcol, '#060a08', 0.55), 23, 1);
-    // 地面
-    grad(c, 0, gy + 2, w, h - gy - 2, [shade('#1e2618', lk), shade('#161c12', lk), shade('#10140c', lk)]);
+    treeline(c, w, gy + 2, 34, 64, fcol, 11, 0.6);
+    blend(c, 0.12, 'screen', () => R(c, 0, gy - 24, w, 26, skyc));
+    const fcol2 = mix(fcol, '#060a08', 0.55);
+    R(c, 0, gy - 44, w, 50, fcol2);
+    treeline(c, w, gy + 4, 50, 92, fcol2, 23, forest ? 1.2 : 0.8);
     const r = rng(3);
-    for (let i = 0; i < w * 0.9; i++) P(c, r() * w, gy + 3 + r() * (h - gy), shade(r() < 0.5 ? '#2a3420' : '#3a2a1a', lk));
-    poly(c, [[cx - 11, gy + 8], [cx + 11, gy + 8], [cx + 78, h], [cx - 78, h]], shade('#34302a', lk));
-    for (let i = 0; i < w * 1.2; i++) { const yy = gy + 8 + r() * (h - gy - 8), p = (yy - gy - 8) / (h - gy - 8), xx = cx + (r() - 0.5) * (22 + p * 150); P(c, xx, yy, shade(r() < 0.5 ? '#4a463c' : '#24221e', lk)); }
-    // 砖砌的两层小楼：阿尔汉格尔斯科耶政府别墅区里，叶利钦住的是一栋砖楼（原木房子是警卫队长科尔扎科夫的）
-    const baseY = gy + 6;
-    const brick = shade(warm ? '#b0906c' : '#a68c6e', lk), brickD = shade('#6e5a44', lk), brickL = shade(warm ? '#d2ae86' : '#bea688', lk);
-    c.globalAlpha = 0.4; R(c, hx - 4, baseY - 1, hw + 8, 4, '#000'); c.globalAlpha = 1;
-    R(c, hx, eaveY, hw, baseY - eaveY, brick);
-    for (let y = eaveY + 2, k = 0; y < baseY - 4; y += 3, k++) { R(c, hx, y, hw, 1, brickD); for (let x = hx + 1 + (k & 1) * 3; x < hx + hw - 1; x += 6) P(c, x, y - 1, brickD); }
-    for (let i = 0; i < hw * 0.6; i++) P(c, hx + 2 + r() * (hw - 4), eaveY + 1 + Math.floor(r() * ((baseY - eaveY - 6) / 3)) * 3, brickL);
-    R(c, hx, eaveY, 2, baseY - eaveY, brickL); R(c, hx + hw - 2, eaveY, 2, baseY - eaveY, brickD);
-    const midY = eaveY + Math.round((baseY - eaveY) * 0.47);
-    R(c, hx - 1, midY, hw + 2, 1, brickL); R(c, hx - 1, midY + 1, hw + 2, 1, brickD);
-    R(c, hx - 1, baseY - 4, hw + 2, 4, shade('#3a3634', lk)); R(c, hx - 1, baseY - 4, hw + 2, 1, shade('#5a5652', lk));
-    // 四坡铁皮屋顶、烟囱
-    const roof = shade('#2c3a36', lk), roofL = shade('#4a5c52', lk), trim = shade('#a8a08c', lk), rw = Math.round(hw * 0.3);
-    const ch = dachaChim(L);
-    R(c, ch.x - 2, ch.y, 5, roofY - ch.y + 5, shade('#6a3a2c', lk)); R(c, ch.x + 2, ch.y + 1, 1, roofY - ch.y + 3, shade('#3a2018', lk)); R(c, ch.x - 3, ch.y - 1, 7, 2, shade('#3a2a26', lk));
-    poly(c, [[hx - 7, eaveY + 1], [hx + hw + 7, eaveY + 1], [cx + rw, roofY], [cx - rw, roofY]], roof);
-    for (let x = hx - 3; x < hx + hw + 5; x += 5) { const p = clamp((x - (hx - 7)) / (hw + 14), 0, 1); line(c, x, eaveY, Math.round(cx - rw + p * rw * 2), roofY + 1, roofL); }
-    R(c, cx - rw, roofY, rw * 2 + 1, 1, roofL);
-    R(c, hx - 7, eaveY + 1, hw + 14, 2, trim); R(c, hx - 7, eaveY + 3, hw + 14, 1, shade('#5a5448', lk));
-    const win = (wx, wy, ww, wh2) => {
-      R(c, wx - 2, wy - 2, ww + 4, wh2 + 4, trim); R(c, wx - 3, wy + wh2 + 2, ww + 6, 1, trim);
-      if (litWin) { R(c, wx, wy, ww, wh2, '#d89a50'); R(c, wx, wy + Math.floor(wh2 / 2), ww, Math.ceil(wh2 / 2), '#e8b460'); R(c, wx, wy, 2, wh2, '#f0d090'); R(c, wx + ww - 2, wy, 2, wh2, '#f0d090'); }
-      else { R(c, wx, wy, ww, wh2, mix(sk[sk.length - 1], '#101418', 0.6)); R(c, wx + 1, wy + 1, 3, 1, mix(sk[sk.length - 1], '#fff', 0.2)); }
-      R(c, wx + Math.floor(ww / 2), wy, 1, wh2, trim); R(c, wx, wy + Math.floor(wh2 * 0.35), ww, 1, trim);
-      if (litWin) glow(c, wx + ww / 2, wy + wh2 + 8, ww * 1.6, 8, '#f0a050', 0.12, 3);
-    };
-    [0.17, 0.5, 0.83].forEach(p => win(hx + Math.round(hw * p) - 5, eaveY + 8, 10, 12));
-    [0.17, 0.83].forEach(p => win(hx + Math.round(hw * p) - 5, midY + 7, 10, 13));
-    // 门廊：平顶雨棚、台阶
-    const doorT = midY + 7;
-    R(c, cx - 5, doorT, 10, baseY - 4 - doorT, shade('#2a1a10', lk)); R(c, cx - 4, doorT + 1, 3, 9, shade('#3a2416', lk)); R(c, cx + 1, doorT + 1, 3, 9, shade('#3a2416', lk));
-    if (litWin) R(c, cx + 4, doorT, 1, baseY - 4 - doorT, '#f0c070');
-    R(c, cx - 12, doorT - 4, 24, 2, trim); R(c, cx - 12, doorT - 2, 24, 1, shade('#5a5448', lk));
-    R(c, cx - 11, doorT - 2, 1, baseY - doorT + 2, trim); R(c, cx + 10, doorT - 2, 1, baseY - doorT + 2, trim);
-    for (let i = 0; i < 3; i++) R(c, cx - 8 - i * 2, baseY - 3 + i * 2, 16 + i * 4, 2, shade(i % 2 ? '#4a463c' : '#5a564a', lk));
-    if (litWin) { P(c, cx, doorT - 1, '#fff0c0'); glow(c, cx, doorT + 2, 14, 10, '#f0c070', 0.2, 3); }
-    // 近景松树、云杉
-    spruce(c, hx - 8, gy + 10, 54, shade('#0e1a12', lk), shade('#2a3a26', lk));
-    spruce(c, hx + hw + 10, gy + 12, 46, shade('#0c1610', lk), shade('#2a3a26', lk));
-    bigPine(c, Math.round(w * 0.04), gy + 16, lk, 51, warm);
-    bigPine(c, w - Math.round(w * 0.04) - 6, gy + 18, lk, 77, warm);
-    // 伏尔加
-    volga(c, cx - 44, 156, -1, sk[sk.length - 1], tod !== 'day');
-    volga(c, cx + 4, 167, -1, sk[sk.length - 1], false);
-    const gcol = shade('#141418', lk);
-    R(c, cx + 46, 155, 3, 10, gcol); R(c, cx + 46, 152, 3, 3, shade('#5a4636', lk)); R(c, cx + 45, 152, 5, 1, gcol); R(c, cx + 46, 165, 1, 2, gcol); R(c, cx + 48, 165, 1, 2, gcol);
+    if (forest) {
+      // 林中的空地：碎石铺的场子
+      grad(c, 0, gy + 2, w, h - gy - 2, [shade('#2a2a26', lk), shade('#22221e', lk), shade('#181816', lk)]);
+      for (let i = 0; i < w * 1.4; i++) P(c, r() * w, gy + 3 + r() * (h - gy), shade(r() < 0.5 ? '#3c3a34' : '#161614', lk));
+      viskuli(c, w, h, L, lk, litWin, skyc);
+      spruce(c, Math.round(cx - 78), gy + 8, 70, shade('#0c1810', lk), shade('#22321f', lk));
+      spruce(c, Math.round(cx + 80), gy + 10, 62, shade('#0a140e', lk), shade('#22321f', lk));
+      bigPine(c, Math.round(w * 0.03), gy + 18, lk, 51, warm);
+      bigPine(c, w - Math.round(w * 0.03) - 6, gy + 20, lk, 77, warm);
+      chaika(c, cx - 58, 158, skyc, false, false);
+      volga(c, cx + 8, 166, -1, skyc, false);
+      volga(c, cx + 34, 152, 1, skyc, false);
+      dman(c, cx - 6, 160, 12, shade('#22222a', lk), lk, false); dman(c, cx + 50, 168, 13, shade('#2a2a22', lk), lk, false);
+      blend(c, 0.08, 'screen', () => R(c, 0, gy - 6, w, 18, tod === 'night' ? '#5a6478' : '#b8c0c8'));
+      vignette(c, w, h, 0.7, 24);
+      return;
+    }
+    // 草地、通到门廊前的柏油场子
+    grad(c, 0, gy + 2, w, h - gy - 2, [shade('#33442a', lk), shade('#283820', lk), shade('#1a2616', lk)]);
+    for (let i = 0; i < w * 1.3; i++) P(c, r() * w, gy + 3 + r() * (h - gy), shade(r() < 0.6 ? '#44582e' : '#1e2a18', lk));
+    poly(c, [[hx + 6, gy + 1], [hx + hw - 2, gy + 1], [Math.min(w + 20, hx + hw + 56), h], [Math.max(-20, hx - 44), h]], shade('#3a3a3c', lk));
+    for (let i = 0; i < w * 1.1; i++) { const yy = gy + 2 + r() * (h - gy - 2), p = (yy - gy) / (h - gy), x0 = hx + 6 - p * 50, x1 = hx + hw - 2 + p * 58; P(c, x0 + r() * (x1 - x0), yy, shade(r() < 0.5 ? '#4a4a4c' : '#2a2a2c', lk)); }
+    // 宽画面：左边林子里一栋蓝绿色的木别墅，右边是苹果树和温室
+    if (wide) {
+      woodDacha(c, hx - 78, gy - 4, lk * 0.92, litWin);
+      birch(c, hx - 84, gy + 2, 62, lk * 0.9, 31); birch(c, hx - 30, gy + 1, 70, lk * 0.9, 33);
+      greenhouse(c, hx + hw + 38, gy + 6, lk);
+      appleTree(c, hx + hw + 30, gy + 14, lk, 5); appleTree(c, hx + hw + 76, gy + 10, lk, 6); appleTree(c, hx + hw + 58, gy + 22, lk, 7);
+    }
+    // 房子背后和两侧的白桦、云杉
+    birch(c, hx + 10, gy - 6, 76, lk * 0.85, 41); birch(c, hx + Math.round(hw * 0.55), gy - 6, 84, lk * 0.85, 43); birch(c, hx + hw - 8, gy - 6, 72, lk * 0.85, 45);
+    spruce(c, hx + Math.round(hw * 0.3), gy - 4, 66, shade('#12201a', lk), shade('#2a3a26', lk));
+    // 两个前后错开的体块：左边的退后一点，右边的靠前，在左边的墙上投下影子
+    const wl = Math.round(hw * 0.48), a = arkBlock(c, hx, top + 1, wl, gy - 1, -1, lk * 0.94, warm, litWin, skyc, 61), b = arkBlock(c, hx + wl, top, hw - wl, gy + 1, 1, lk, warm, litWin, skyc, 67);
+    A(c, 0.28, hx + wl - 4, top + 2, 4, gy - top - 5, '#000');
+    // 屋顶：电视天线、通风口
+    const mx = hx + wl + Math.round((hw - wl) * 0.6), mc = shade('#1a1a1c', lk);
+    R(c, mx, top - 13, 1, 12, mc); R(c, mx - 4, top - 12, 9, 1, mc); R(c, mx - 3, top - 10, 7, 1, mc); R(c, mx - 2, top - 8, 5, 1, mc);
+    R(c, hx + Math.round(wl * 0.3), top - 2, 4, 2, shade('#6a655c', lk)); R(c, hx + wl + 8, top - 3, 3, 2, shade('#6a655c', lk));
+    // 房角的小蓝云杉、长椅
+    spruce(c, hx + hw + 5, gy + 5, 15, shade('#2a4a4a', lk), shade('#4a7070', lk));
+    R(c, hx - 10, gy + 4, 9, 1, shade('#6a4a30', lk)); R(c, hx - 10, gy + 2, 9, 1, shade('#6a4a30', lk)); R(c, hx - 9, gy + 5, 1, 2, mc); R(c, hx - 3, gy + 5, 1, 2, mc);
+    // 画面两边：近处的白桦和云杉（“阿尔法”就藏在这样的林子里）
+    birch(c, 4, gy + 30, 150, lk, 51, 5);
+    spruce(c, w + 5, gy + 30, 128, shade('#0a140e', lk), shade('#1e2e1c', lk));
+    // 门前的车和人
+    if (tod === 'dusk') {
+      // 尾声的“交换”结局：院子外面停着几辆没有牌照的车
+      volga(c, cx - 46, 158, -1, skyc, false); volga(c, cx + 6, 168, 1, skyc, false);
+      dman(c, cx - 4, 160, 12, shade('#24242c', lk), lk, false); dman(c, cx + 48, 170, 13, shade('#2a2a24', lk), lk, false);
+    } else {
+      const litCar = tod !== 'day', vx = Math.max(10, cx - 70);
+      rafik(c, hx + 8, 149, lk, skyc);                                         // 家里人坐的“拉菲克”停在左边那户门前
+      dman(c, hx + 42, 150, 10, shade('#44403a', lk), lk, false);
+      dman(c, b.dk + 2, gy + 2, 9, shade('#3a3a44', lk), lk, false);           // 门廊上的人
+      chaika(c, b.dk - 34, 154, skyc, litCar, true);                           // “海鸥”开到了门廊前
+      dman(c, b.dk + 14, 156, 11, shade('#22222a', lk), lk, true);             // 车旁端着自动步枪的警卫
+      volga(c, vx, 170, -1, skyc, false);
+      dman(c, vx + 40, 172, 13, shade('#2c2c26', lk), lk, true);
+    }
     blend(c, 0.08, 'screen', () => R(c, 0, gy - 6, w, 18, tod === 'night' ? '#5a6478' : '#b8c0c8'));
     vignette(c, w, h, 0.7, 24);
   },
   anim(c, w, h, t, o) {
     const tod = o.tod || 'dawn', L = dachaLay(w), fc = tod === 'night' ? '#5a6478' : '#c0c8d0';
-    const ch = dachaChim(L);
-    wisp(c, ch.x, ch.y - 2, t * 0.6, 40, fc, 0.22, 2);
+    // “海鸥”没有熄火：排气管冒着白气（车尾在右边）
+    if (o.v !== 'forest' && tod !== 'dusk') { const wl = Math.round(L.hw * 0.48), dk = L.hx + wl + (L.hw - wl) - Math.round((L.hw - wl) * 0.16) - 6; wisp(c, dk - 34 + 46, 152, t * 0.8, 14, fc, 0.2, 2); }
     const bands = [[L.gy - 16, 0.06, 6, 0.6], [L.gy + 2, 0.09, 8, 1], [L.gy + 20, 0.07, 7, 1.5], [L.gy + 40, 0.05, 9, 2.1]];
     c.fillStyle = fc;
     bands.forEach((b, bi) => {
