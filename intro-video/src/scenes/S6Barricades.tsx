@@ -9,11 +9,12 @@ import { chunkAt, hlAt, lineAt, sceneDur, wordAt } from '../lib/timeline';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
-/** 挂钟：从 1991.08.20 20:00（委员会开会批准计划）起走，旁白说到“凌晨三点”时正好停在 03:00 */
+/** 挂钟：从 1991.08.20 20:00（委员会开会批准计划）起走，旁白说到“凌晨三点”时正好停在 03:00。
+ *  放在右下角，把画面中间让给录像里的阻塞气球 */
 const ThunderClock: React.FC<{ land: number }> = ({ land }) => {
   const f = useCurrentFrame();
   const t = interpolate(f, [24, land], [20, 27], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-  return <WallClock x={470} y={560} r={270} hours={t} />;
+  return <WallClock x={1590} y={770} r={200} hours={t} />;
 };
 
 const VICTIMS = [
@@ -53,11 +54,14 @@ export const S6Barricades: React.FC = () => {
       <Sequence from={swap} durationInFrames={thunder - swap}>
         <ArchiveClip src="video/tv_pipe_barricade.mp4" dur={thunder - swap} kb={{ scale: [1.06, 1.1] }} filter={tape} />
       </Sequence>
-      {/* “雷霆” */}
+      {/* “雷霆”：底下是美联社拍的白宫——天色将暗，楼前人群的灯火上空飘着挂三色旗的阻塞气球
+          （8 月 20 日升起来防直升机机降的；这个镜头是 20 日傍晚还是 21 日拂晓拍的定不下来，所以只写 20—21 日） */}
       <Sequence from={thunder} durationInFrames={tunnel - thunder}>
-        <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 30% 50%, #1a1716, #070606 75%)' }}>
+        <AbsoluteFill style={{ background: '#070606' }}>
+          <ArchiveClip src="video/tv_blimp_dusk.mp4" dur={tunnel - thunder} kb={{ scale: [1.0, 1.05] }} filter={archiveFilter(0.8, 1.3, 1.12, 0.05)} />
+          <Caption text="8月20—21日，白宫上空的阻塞气球" delay={8} />
           <ThunderClock land={hlAt('l12', '凌晨三点') - thunder + 15} />
-          <Paper x={900} y={210} w={900} inAt={4} rotate={-1.2}>
+          <Paper x={60} y={200} w={900} inAt={4} rotate={-1.2} from="left">
             <Soft p={pT}>
               <DocTitle ru="ОПЕРАЦИЯ «ГРОМ»" cn="“雷霆”行动" />
               <DocLine>目标：俄罗斯苏维埃大厦（白宫）</DocLine>

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Audio } from '@remotion/media';
-import { AbsoluteFill, Easing, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
+import { AbsoluteFill, interpolate, Sequence, staticFile, useCurrentFrame } from 'remotion';
 import { ArchiveClip, Caption, CLIP_SOUND, KenBurns } from '../components/Media';
 import { WallClock } from '../components/Clock';
 import { DocTitle, focusP, Paper, Soft } from '../components/Paper';
@@ -9,21 +9,14 @@ import { chunkAt, lineAt, sceneDur, wordAt } from '../lib/timeline';
 
 const clamp = { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' } as const;
 
-/** 凌晨三点：墙上的挂钟停在 03:00，秒针一格一格地走；命令出现时挂钟让到左边 */
-const ThreeAM: React.FC<{ order: number }> = ({ order }) => {
+/** 凌晨三点：挂钟停在 03:00，秒针一格一格地走。放在右下角，画面留给当夜的录像；命令出现时淡出 */
+const ThreeAM: React.FC<{ hide: number }> = ({ hide }) => {
   const f = useCurrentFrame();
   const secs = Math.max(0, Math.floor((f - 10) / 30));
   const tick = interpolate((f - 10) % 30, [0, 3], [0.6, 1], clamp); // 秒针跳一格的回弹
-  const move = interpolate(f, [order, order + 20], [0, 1], { ...clamp, easing: Easing.inOut(Easing.cubic) });
-  return (
-    <WallClock
-      x={interpolate(move, [0, 1], [960, 470])}
-      y={interpolate(move, [0, 1], [540, 560])}
-      r={interpolate(move, [0, 1], [340, 270])}
-      hours={3 + secs / 3600}
-      seconds={f < 10 ? 0 : secs - 1 + tick}
-    />
-  );
+  const o = interpolate(f, [hide - 6, hide + 6], [1, 0], clamp);
+  if (o <= 0) return null;
+  return <WallClock x={1590} y={790} r={180} hours={3 + secs / 3600} seconds={f < 10 ? 0 : secs - 1 + tick} style={{ opacity: o }} />;
 };
 
 /** 那道没人签署的命令：正文涂黑，说到“始终没有人签署”时只留空着的签名栏清晰 */
@@ -52,19 +45,35 @@ const Order: React.FC<{ at: number; circle: number }> = ({ at, circle }) => {
 };
 
 export const S7Collapse: React.FC = () => {
+  const f = useCurrentFrame();
   const dur = sceneDur('collapse');
   const order = chunkAt('l14', 1);
   const nobody = chunkAt('l14', 2);
   const l15 = lineAt('l15');
   const l16 = lineAt('l16');
   const rally = wordAt('l15', '不') - 4;
+  const night = archiveFilter(0.8, 1.15, 1.1, 0.05);
   return (
     <AbsoluteFill style={{ background: '#050505' }}>
+      {/* 凌晨三点这一句按旁白切三个当夜的镜头，都没有解说和字幕，只留钟的滴答声 */}
       <Sequence durationInFrames={l15}>
-        <AbsoluteFill style={{ background: 'radial-gradient(ellipse at 40% 45%, #151312, #050505 70%)' }}>
-          <ThreeAM order={order} />
-          <Order at={order} circle={nobody + 20} />
-        </AbsoluteFill>
+        {/* “凌晨三点，强攻没有到来”：夜里的白宫（ABC 8 月 21 日早间新闻里的镜头，拍摄时刻不详，只写 20—21 日夜间） */}
+        <Sequence durationInFrames={order}>
+          <ArchiveClip src="video/tv_wh_night.mp4" dur={order} kb={{ scale: [1.02, 1.08] }} filter={archiveFilter(0.8, 1.25, 1.12, 0.05)} />
+          <Caption text="8月20—21日夜间，白宫" delay={8} />
+        </Sequence>
+        {/* “军官们要求书面命令，不愿让莫斯科流血”：隧道事件之后，花园环路上一名军官在和市民交涉（美联社） */}
+        <Sequence from={order} durationInFrames={nobody - order}>
+          <ArchiveClip src="video/tv_officer_night.mp4" dur={nobody - order} kb={{ scale: [1.02, 1.07] }} filter={night} />
+          <Caption text="8月21日凌晨，花园环路" delay={4} />
+        </Sequence>
+        {/* “而那道命令，始终没有人签署”：隧道里的步兵战车上站着市民，举着三色旗（美联社）；画面压暗，衬托那张空着签名栏的命令 */}
+        <Sequence from={nobody}>
+          <ArchiveClip src="video/tv_bmp_tricolor.mp4" dur={l15 - nobody} kb={{ scale: [1.02, 1.07] }} filter={night} />
+        </Sequence>
+        <AbsoluteFill style={{ background: '#000', opacity: interpolate(f, [nobody, nobody + 18], [0, 0.4], clamp) }} />
+        <ThreeAM hide={nobody} />
+        <Order at={nobody - 2} circle={nobody + 26} />
       </Sequence>
       <Sequence from={l15} durationInFrames={l16 - l15}>
         <Sequence durationInFrames={rally - l15}>

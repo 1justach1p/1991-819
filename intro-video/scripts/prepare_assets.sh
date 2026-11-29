@@ -33,6 +33,7 @@ REF=${REF:-../参考}  # 仓库根目录的 参考/（在别的工作区里运�
 ABC=$(ls "$REF"/*"[LUzc2Ilw_O8]".webm)
 D1=$(ls "$REF"/*"[LsF4c06txHM]".webm)
 AP=$(ls "$REF"/*"[33QC3HVVym0]".webm)
+AP2=$(ls "$REF"/*"[nzqnUXKLEYQ]".webm)   # 美联社资料片的另一盘
 # VR：苏联中央电视台《时间》节目 1991 年 8 月 19 日晚的完整录像（俄罗斯国家广播电视档案馆上传）
 VR=$(ls "$REF"/*"[D_pI-OAAFcg]".webm)
 EDGE="crop=iw*0.96:ih*0.96"
@@ -47,10 +48,20 @@ clipv "$ABC" 31.0  12.0 tv_foros_tape    "$EDGE"                          # 戈�
 clipv "$ABC" 726.0  3.8 tv_crowd_wh      "$EDGE"                          # 8月19日，白宫前的人群与坦克
 clipv "$D1"  126.25 5.2 tv_yeltsin_climb "scale=640:480,setsar=1,$EDGE"   # 8月19日，叶利钦登上坦克
 clipv "$D1"  197.2  7.0 tv_pipe_barricade "scale=640:480,setsar=1,$EDGE"  # 8月19日，市民推水泥管筑街垒
+# 8月19日17时的记者会：镜头从会场推到主席台（约 1.3 秒后停稳）；紧接着的近景里亚纳耶夫摘下同声传译的耳机。
+# 这两段都在 ABC 压上英文字幕（7:54 起）之前
+clipv "$ABC" 466.3  3.6 tv_press_table   "$EDGE"                          # 8月19日，紧急委员会记者会的主席台
+clipv "$ABC" 470.95 2.8 tv_press_yanayev "$EDGE"                          # 同场，亚纳耶夫的近景
 clipv "$ABC" 2112.5 5.0 tv_defenders     "$EDGE"                          # 白宫的保卫者，带着防毒面具
 clipv "$AP"  340.0  9.0 tv_tunnel_night  "crop=480:360:80:0,$EDGE"        # 8月20日深夜，花园环路地下隧道
 clipv "$ABC" 1724.0 6.0 tv_tunnel_fire   "$EDGE"                          # 隧道事件中燃烧的无轨电车
 clipv "$ABC" 2888.0 12.0 tv_vnukovo      "$EDGE"                          # 8月22日凌晨，伏努科沃机场的戈尔巴乔夫
+# “雷霆”和“凌晨三点”两段垫的录像。美联社的画面是 640×360 里居中的 4:3，这里直接裁成 16:9：
+# 气球那个镜头裁掉右上角的美联社台标；军官那个镜头贴着上沿裁，帽子才不会被切掉
+clipv "$AP2" 37.0   6.2 tv_blimp_dusk    "crop=480:360:80:0,crop=408:230:6:30,setsar=1"    # 8月20—21日，白宫上空挂三色旗的阻塞气球
+clipv "$ABC" 1648.0 3.8 tv_wh_night      "crop=616:346:12:40,setsar=1"                     # 8月20—21日夜间的白宫
+clipv "$AP"  1443.6 4.3 tv_officer_night "crop=480:360:80:0,crop=464:262:8:3,setsar=1"     # 8月21日凌晨，花园环路上一名军官在和市民交涉
+clipv "$AP"  1650.3 4.0 tv_bmp_tricolor  "crop=480:360:80:0,crop=464:262:8:26,setsar=1"    # 8月21日凌晨，隧道里的步兵战车上站着举三色旗的市民
 
 ffmpeg -y -loglevel error -i "$DL/media/swan10.mp3" -c:a libmp3lame -q:a 2 "$P/audio/swan_lake_no10.mp3"
 

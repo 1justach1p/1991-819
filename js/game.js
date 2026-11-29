@@ -164,7 +164,7 @@ setBigLabel();
 /* ================= 序章影片（可跳过） ================= */
 // 第一次打开时先给出“播放 / 跳过”的入口（浏览器要求有一次点击或按键才能带声音播放）；
 // 看过或跳过一次之后直接进入标题，标题菜单里的“序章影片”可以重看。
-const FILM_SRC = 'intro/intro.mp4?v=13', FILM_POSTER = 'intro/poster.jpg?v=13'; // 重新导出影片后把版本号加一，避免玩家读到缓存里的旧视频
+const FILM_SRC = 'intro/intro.mp4?v=14', FILM_POSTER = 'intro/poster.jpg?v=14'; // 重新导出影片后把版本号加一，避免玩家读到缓存里的旧视频
 const filmSeen = () => { try { return localStorage.getItem('819_film') === '1'; } catch (e) { return false; } };
 const filmGate = () => !$('film-gate').classList.contains('hidden');
 let filmSel = 0;
