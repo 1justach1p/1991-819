@@ -93,6 +93,57 @@ for (const [label, setup, expectWin, expectLose] of [
 // 10) 人数的写法
 ok(C.fmtN(4500) === '4500' && C.fmtN(12000) === '1.2万' && C.fmtN(-6300) === '-6300' && C.fmtN(250000) === '25万', 'fmtN: ' + [4500, 12000, -6300, 250000].map(C.fmtN).join(' '));
 
+// 11) 收场：8月20日夜里委员会决心归零 → 不立即结束；三点钟安静，撤军、非常会议、飞往福罗斯依次出现，期间不会输
+{ const s = C.newState('wh'); s.turn = 12; s.crowd = 240000; s.voice = 90; s.army = 90; s.leg = 60; s.res = 1; s.storm = 100; C.rand = seq([0.99]); // 人群、舆论、军心都压着委员会
+  const run = () => { const ids = []; for (let id; (id = C.nextEvent(s)); ) { ids.push(id); C.openEvent(s, id); C.choose(s, id, 0); if (C.over(s)) break; } return ids; };
+  const rep = C.endTurn(s);
+  ok(!C.over(s) && s.f.finale && s.turn === 13 && !s.pendingAssault, 'finale: res 0 after turn 12 does not end the game (finale flag set, no early assault)');
+  ok(rep.some(o => /委员会垮了/.test(o.t)), 'finale: the turn report says so');
+  C.startTurn(s); const e13 = run();
+  ok(e13.includes('tunnel') && !e13.some(id => /^th_/.test(id)), 'finale: turn 13 shows the tunnel, no assault: ' + e13.join(','));
+  s.crowd = 100; s.leg = 12; // 收场里人群、合法性都不再判负
+  const rep13 = C.endTurn(s); ok(!C.over(s) && s.res === 0 && !rep13.some(o => o.ai), 'finale: no loss by crowd, committee AI is silent, res stays 0');
+  C.startTurn(s); const e14 = run(); ok(e14.join() === 'th_quiet', 'finale: 03:00 is quiet: ' + e14.join(','));
+  C.endTurn(s); C.startTurn(s); const e15 = run(); ok(e15.join() === 'withdraw', 'finale: turn 15 is the withdrawal: ' + e15.join(','));
+  const fly = C.loc('foros').acts.find(a => a.id === 'fly'); ok(!C.actStatus(s, C.loc('foros'), fly).ok, 'finale: the Foros flight is not available at 06:00');
+  C.endTurn(s); ok(!C.over(s) && s.turn === 16, 'finale: still running at turn 16');
+  C.startTurn(s); const e16 = run(); ok(e16.join() === 'session,fly' && s.win === 'foros' && s.winTurn === 16, 'finale: session, then the flight to Foros ends the game: ' + e16.join(',') + ' win=' + s.win); }
+// 第二夜之前归零：照旧立即结束（“提前瓦解”）
+{ const s = C.newState('wh'); s.turn = 10; s.crowd = 240000; s.voice = 90; s.army = 90; s.leg = 60; s.res = 1; C.rand = seq([0.99]); C.endTurn(s);
+  ok(s.win === 'collapse' && s.winTurn === 11 && !s.f.finale, 'collapse before the second night still ends at once'); }
+// 收场到 21 日傍晚还没结束（不该发生，兜底）：直接算瓦解
+{ const s = C.newState('wh'); s.turn = 16; s.crowd = 60000; s.leg = 60; s.res = 0; s.f.finale = true; s.assaultDone = true; C.rand = seq([0.99]); C.endTurn(s);
+  ok(s.win === 'collapse' && s.winTurn === 17, 'finale falls back to collapse at turn 17'); }
+// 委员会一方没有收场：决心归零立即失败
+{ const s = C.newState('gk'); s.turn = 13; s.crowd = 60000; s.leg = 60; s.res = 1; s.acted = true; C.rand = seq([0.99]); C.endTurn(s);
+  ok(s.win === 'collapse' && !s.f.finale, 'gk: no finale, collapse ends the game'); }
+
+// 12) 乌拉尔：备用指挥所要提前 C.URAL_AGE 个回合启用，白宫失守时合法性不低于 C.URAL_LEG
+{ const mk = (act, leg) => { const s = C.newState('wh'); s.turn = 14; s.leg = leg; s.dec.d62 = s.f.lobov = s.f.reserve = true; s.cd['ural.bunker'] = act + 1; s.lose = 'lose_storm'; return s; };
+  ok(C.baseEndingId(mk(14 - C.URAL_AGE, C.URAL_LEG)) === 'ural', 'ural: bunker activated ' + C.URAL_AGE + ' turns before the fall, leg ' + C.URAL_LEG + ' → ural');
+  ok(C.baseEndingId(mk(14 - C.URAL_AGE + 1, 80)) === 'lose_storm', 'ural: activated too late → plain defeat');
+  ok(C.baseEndingId(mk(5, C.URAL_LEG - 1)) === 'lose_storm', 'ural: legitimacy too low → plain defeat');
+  const s = C.newState('wh'); s.turn = 8; s.dec.d62 = true; const u = C.loc('ural'), fly = u.acts.find(a => a.id === 'fly'), bunker = u.acts.find(a => a.id === 'bunker');
+  C.rand = seq([0.01]); C.doAct(s, u, fly);
+  const st = C.actStatus(s, u, bunker); ok(s.f.lobov && !st.ok && /路上/.test(st.why), 'ural: the bunker cannot be activated in the turn the group takes off (' + st.why + ')');
+  s.turn = 9; s.orders = 3; ok(C.actStatus(s, u, bunker).ok, 'ural: it can be activated the next turn');
+  C.doAct(s, u, bunker); ok(C.reserveAge(s) === 0, 'ural: reserveAge is 0 in the turn of activation'); s.turn = 12; ok(C.reserveAge(s) === 3 && C.uralReady(s), 'ural: ready three turns later'); }
+
+// 13) 委员会一方：一整个回合不下指令，决心 -C.IDLE_RES；下过指令就没有
+{ const idle = C.newState('gk'); idle.turn = 3; idle.crowd = 60000; idle.leg = 60; C.rand = seq([0.5]); C.startTurn(idle); idle.queue = [];
+  const rep = C.endTurn(idle); ok(rep.some(o => /没有作出任何决定/.test(o.t) && o.ch && o.ch[0].v === -C.IDLE_RES), 'gk: an idle turn costs ' + C.IDLE_RES + ' resolve');
+  const act = C.newState('gk'); act.turn = 3; act.crowd = 60000; act.leg = 60; C.rand = seq([0.5]); C.startTurn(act); act.queue = [];
+  const l = C.locs(act).find(x => C.acts(act, x).some(a => C.actStatus(act, x, a).ok)), a = C.acts(act, l).find(x => C.actStatus(act, l, x).ok);
+  C.doAct(act, l, a); const rep2 = C.endTurn(act); ok(!rep2.some(o => /没有作出任何决定/.test(o.t)), 'gk: no penalty after acting (' + l.id + '.' + a.id + ')');
+  const wh = C.newState('wh'); wh.turn = 3; wh.crowd = 60000; C.rand = seq([0.5]); C.startTurn(wh); wh.queue = [];
+  ok(!C.endTurn(wh).some(o => /没有作出任何决定/.test(o.t)), 'wh: the idle rule does not apply'); }
+
+// 14) “简单”难度：对手隔一回合少行动一次
+{ const count = (side, diff, turn) => { const s = C.newState(side, diff); s.turn = turn; s.crowd = 60000; s.leg = 60; s.res = 80; s.acted = true; C.rand = seq([0.5]); return C.endTurn(s).filter(o => o.ai).length; };
+  ok(count('wh', 'normal', 4) === 2 && count('wh', 'normal', 5) === 2, 'normal: committee acts twice a turn');
+  ok(count('wh', 'easy', 4) === 2 && count('wh', 'easy', 5) === 1, 'easy: twice on even turns, once on odd turns');
+  ok(count('gk', 'normal', 4) === 4 && count('gk', 'easy', 4) === 4 && count('gk', 'easy', 5) === 3, 'gk easy: 4 / 3 White House actions on alternate turns'); }
+
 C.rand = Math.random;
 console.log(fails ? fails + ' FAILED' : 'all passed');
 process.exitCode = fails ? 1 : 0;

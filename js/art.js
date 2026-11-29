@@ -174,7 +174,7 @@ function crowd(c, x0, x1, y, density, seed, tod, o) {
     for (let k = 0; k < n; k++) {
       const x = Math.round(x0 + r() * (x1 - x0)), hgt = 5 + Math.floor(r() * 3) + rw;
       person(c, x, yy, hgt, bodies[Math.floor(r() * bodies.length)], head);
-      if (o.flags && r() < o.flags) { R(c, x + 1, yy - hgt - 7, 1, 7, '#6a6a6a'); flag(c, x + 2, yy - hgt - 7, r() < 0.85 ? 'tri' : 'rsfsr', null, 5, 3); }
+      if (o.flags && r() < o.flags) { R(c, x + 1, yy - hgt - 7, 1, 7, '#6a6a6a'); r(); flag(c, x + 2, yy - hgt - 7, 'tri', null, 5, 3); } // 人群举的都是三色旗
       if (o.umb && r() < o.umb) { const uc = ['#1c2438', '#3a1c1c', '#1c2e1c', '#2a2a2e'][Math.floor(r() * 4)]; R(c, x - 2, yy - hgt - 2, 6, 1, uc); R(c, x - 1, yy - hgt - 3, 4, 1, uc); }
     }
   }

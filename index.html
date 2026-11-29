@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,7 +20,7 @@
 @font-face { font-family: 'Silkscreen'; font-style: normal; font-weight: 400; font-display: swap;
   src: url('fonts/Silkscreen-Regular.ttf') format('truetype'); }
 </style>
-<link rel="stylesheet" href="css/style.css?v=22">
+<link rel="stylesheet" href="css/style.css?v=23">
 </head>
 <body>
 <!-- 把安全区（刘海、Home 条）的尺寸变成可以用脚本读到的 padding，见 js/game.js 的 fit() -->
@@ -57,6 +57,7 @@
       <div role="button" class="tbtn" id="t-sfx">音效：开</div>
       <div role="button" class="tbtn" id="t-full">全屏</div>
       <div role="button" class="tbtn" id="t-crt">扫描线：开</div>
+      <div role="button" class="tbtn" id="t-big">大字：自动</div>
     </div>
     <div class="title-foot">
       <div>回合制像素策略 · 原创同人作品</div>
@@ -79,6 +80,7 @@
     <div class="ev-left">
       <canvas id="ev-cv" width="160" height="180"></canvas>
       <div class="ev-place"><b id="ev-place1"></b><span id="ev-place2"></span></div>
+      <div class="ev-stats" id="ev-mini2"></div>
     </div>
     <div class="ev-right">
       <div class="ev-top">
@@ -93,6 +95,7 @@
       <div class="ev-choices" id="ev-choices"></div>
       <div class="ev-result" id="ev-result"></div>
     </div>
+    <div class="ev-more hidden" id="ev-more">▾ 下面还有</div>
   </section>
 
   <!-- 地图 -->
@@ -112,6 +115,7 @@
         <div><i class="sq theirs"></i>效忠委员会</div>
       </div>
     </div>
+    <div class="far" id="m-far"></div>
     <div class="side">
       <div class="box forces" id="m-forces"></div>
       <div class="box intel" id="m-intel"></div>
@@ -154,17 +158,17 @@
   <div class="scan"></div>
 </div>
 
-<script src="js/data.js?v=22"></script>
-<script src="js/data_gk.js?v=22"></script>
-<script src="js/data_epi.js?v=22"></script>
-<script src="js/core.js?v=22"></script>
-<script src="js/hints.js?v=22"></script>
-<script src="js/art.js?v=22"></script>
-<script src="js/art_wh.js?v=22"></script>
-<script src="js/art_city.js?v=22"></script>
-<script src="js/art_rooms.js?v=22"></script>
-<script src="js/art_faces_map.js?v=22"></script>
-<script src="js/audio.js?v=22"></script>
-<script src="js/game.js?v=22"></script>
+<script src="js/data.js?v=23"></script>
+<script src="js/data_gk.js?v=23"></script>
+<script src="js/data_epi.js?v=23"></script>
+<script src="js/core.js?v=23"></script>
+<script src="js/hints.js?v=23"></script>
+<script src="js/art.js?v=23"></script>
+<script src="js/art_wh.js?v=23"></script>
+<script src="js/art_city.js?v=23"></script>
+<script src="js/art_rooms.js?v=23"></script>
+<script src="js/art_faces_map.js?v=23"></script>
+<script src="js/audio.js?v=23"></script>
+<script src="js/game.js?v=23"></script>
 </body>
 </html>

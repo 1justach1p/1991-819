@@ -1,11 +1,12 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>audio test</title>
+<html><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>audio test</title>
 <style>body{background:#111;color:#ccc;font-family:monospace;padding:16px}button{margin:4px;padding:8px 12px;background:#222;color:#eee;border:1px solid #555;cursor:pointer}</style>
 </head><body>
 <h3>Snd test</h3>
 <div><button id="tgm"></button><button id="tgs"></button></div>
 <h4>SFX</h4><div id="sfx"></div>
 <h4>Music</h4><div id="mus"></div>
+<script>window.SND_NO_STORE = 1; // 试听页不读也不写游戏的音乐/音效开关</script>
 <script src="../js/audio.js"></script>
 <script>
 var tgm = document.getElementById('tgm'), tgs = document.getElementById('tgs');

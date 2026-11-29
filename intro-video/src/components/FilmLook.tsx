@@ -65,18 +65,20 @@ export const TapeLook: React.FC = () => {
 };
 
 /** 显像管的色彩溢出（红、蓝通道错开并横向晕开，绿通道保持清晰）与换台时的横向撕裂。
- *  #vhs 一直加在画面上；#tear 只在段落切换处加，tear 为最大横移像素 */
+ *  #vhs 一直加在画面上；#tear 只在段落切换处加，tear 为最大横移像素。
+ *  错开的距离和晕开的宽度都只有原来的一半左右：原来红右移 3px、蓝左移 2px、各晕开 2.4px，
+ *  画面里的说明文字、地图国名这类小字会出现明显的红蓝重影 */
 export const TapeFilters: React.FC<{ tear: number; seed: number }> = ({ tear, seed }) => (
   <svg width={0} height={0} style={{ position: 'absolute' }}>
     <defs>
       <filter id="vhs" x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
         <feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r" />
-        <feOffset in="r" dx={3} result="r1" />
-        <feGaussianBlur in="r1" stdDeviation="2.4 0" result="r2" />
+        <feOffset in="r" dx={1.6} result="r1" />
+        <feGaussianBlur in="r1" stdDeviation="1.3 0" result="r2" />
         <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g" />
         <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b" />
-        <feOffset in="b" dx={-2} result="b1" />
-        <feGaussianBlur in="b1" stdDeviation="2.4 0" result="b2" />
+        <feOffset in="b" dx={-1.1} result="b1" />
+        <feGaussianBlur in="b1" stdDeviation="1.3 0" result="b2" />
         <feBlend in="r2" in2="g" mode="screen" result="rg" />
         <feBlend in="rg" in2="b2" mode="screen" />
       </filter>

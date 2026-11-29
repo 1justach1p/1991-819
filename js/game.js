@@ -25,15 +25,35 @@ function safeInsets() {
   const cs = getComputedStyle(p), n = v => parseFloat(v) || 0;
   return { t: n(cs.paddingTop), r: n(cs.paddingRight), b: n(cs.paddingBottom), l: n(cs.paddingLeft) };
 }
+// 大字版面（css/style.css 里的 body.big）：'auto' = 触屏而且舞台缩到不足四分之三时启用，'on' / 'off' = 手动；
+// 网址里加 ?big=1 或 ?big=0 可以临时指定（调试用）
+let bigPref = (() => {
+  try {
+    const q = new URLSearchParams(location.search).get('big');
+    if (q === '1') return 'on'; if (q === '0') return 'off';
+    const v = localStorage.getItem('819_big'); return v === 'on' || v === 'off' ? v : 'auto';
+  } catch (e) { return 'auto'; }
+})();
+let BIG = false;
 function fit() {
   const vv = window.visualViewport;
-  const vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
+  // 双指放大页面时 visualViewport 会跟着变小：乘回缩放倍数，舞台的大小就不随放大而变（否则越放大舞台越小，等于没放大）
+  const z = vv && vv.scale > 0 ? vv.scale : 1;
+  const vw = vv ? vv.width * z : innerWidth, vh = vv ? vv.height * z : innerHeight;
   const si = safeInsets();
   const aw = Math.max(80, vw - si.l - si.r), ah = Math.max(80, vh - si.t - si.b);
   const portrait = COARSE && ah > aw * 1.05; // 带触摸屏的电脑窗口竖长时不旋转
   const k = portrait ? Math.min(ah / 1280, aw / 720) : Math.min(aw / 1280, ah / 720);
   $('stage').style.transform = 'translate(' + (si.l - si.r) / 2 + 'px,' + (si.t - si.b) / 2 + 'px) ' + (portrait ? 'rotate(90deg) ' : '') + 'scale(' + k + ')';
   document.body.classList.toggle('portrait', portrait);
+  const big = bigPref === 'on' || (bigPref === 'auto' && COARSE && k < 0.75);
+  if (big !== BIG) { BIG = big; document.body.classList.toggle('big', big); relayout(); }
+}
+// 版面切换以后，把当前画面按新的版面重排一遍
+function relayout() {
+  if (!S) return;
+  if (screen === 's-map') renderMap();
+  else if (screen === 's-event') { if (S.curRes) fitResult(); else planEvent(); }
 }
 addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 120));
 if (window.visualViewport) visualViewport.addEventListener('resize', fit);
@@ -133,11 +153,18 @@ if (!(document.documentElement.requestFullscreen || document.documentElement.web
 if (TOUCH) document.querySelector('.title-foot .hint').textContent = '点击选择 · 竖屏会自动转成横屏显示';
 function setCrt(on) { document.body.classList.toggle('nocrt', !on); $('t-crt').textContent = '扫描线：' + (on ? '开' : '关'); try { localStorage.setItem('819_crt', on ? '1' : '0'); } catch (e) {} }
 $('t-crt').onclick = () => { setCrt(document.body.classList.contains('nocrt')); Snd.click(); };
+const setBigLabel = () => { $('t-big').textContent = '大字：' + ({ auto: '自动', on: '开', off: '关' })[bigPref]; };
+$('t-big').onclick = () => {
+  bigPref = bigPref === 'auto' ? 'on' : bigPref === 'on' ? 'off' : 'auto';
+  try { localStorage.setItem('819_big', bigPref); } catch (e) {}
+  setBigLabel(); fit(); Snd.click();
+};
+setBigLabel();
 
 /* ================= 序章影片（可跳过） ================= */
 // 第一次打开时先给出“播放 / 跳过”的入口（浏览器要求有一次点击或按键才能带声音播放）；
 // 看过或跳过一次之后直接进入标题，标题菜单里的“序章影片”可以重看。
-const FILM_SRC = 'intro/intro.mp4?v=12', FILM_POSTER = 'intro/poster.jpg?v=12'; // 重新导出影片后把版本号加一，避免玩家读到缓存里的旧视频
+const FILM_SRC = 'intro/intro.mp4?v=13', FILM_POSTER = 'intro/poster.jpg?v=13'; // 重新导出影片后把版本号加一，避免玩家读到缓存里的旧视频
 const filmSeen = () => { try { return localStorage.getItem('819_film') === '1'; } catch (e) { return false; } };
 const filmGate = () => !$('film-gate').classList.contains('hidden');
 let filmSel = 0;
@@ -274,11 +301,13 @@ function runEpi() {
 }
 
 let evLocked = false;
-function miniStats() {
-  if (EPI()) { const M = EPI().meters; return Object.keys(M).map(k => M[k].n + '<b>' + S.ep.v[k] + '</b>').join(''); }
-  if (C.isGK(S)) return '委员会决心<b>' + S.res + '</b>强攻准备<b>' + S.storm + '</b>白宫前群众<b>' + num(S.crowd) + '</b>';
-  return '合法性<b>' + S.leg + '</b>群众<b>' + num(S.crowd) + '</b>委员会决心<b>' + S.res + '</b>';
+function miniStats(blk) { // blk：大字版面里画面下面的三格
+  const it = (n, v) => (blk ? '<div>' + n + '<b>' + v + '</b></div>' : n + '<b>' + v + '</b>');
+  if (EPI()) { const M = EPI().meters; return Object.keys(M).map(k => it(M[k].n, S.ep.v[k])).join(''); }
+  if (C.isGK(S)) return it('委员会决心', S.res) + it('强攻准备', S.storm) + it('白宫前群众', num(S.crowd));
+  return it('合法性', S.leg) + it('群众', num(S.crowd)) + it('委员会决心', S.res);
 }
+const setMini = () => { $('ev-mini').innerHTML = miniStats(); $('ev-mini2').innerHTML = miniStats(true); };
 function showEvent(id, fresh) {
   const e = C.ev(id);
   if (!e) { S.curEv = null; return runQueue(); }
@@ -295,7 +324,7 @@ function showEvent(id, fresh) {
   // 强攻不一定发生在凌晨三点（可能提前，也可能在最后一回合之后）：地点栏写实际的时刻
   $('ev-place2').textContent = pl ? (pl[1] === '03:00' && C.isSpecial(id) ? C.thClock(S) : pl[1]) : '';
   $('ev-phase').textContent = EPI() ? EPI().name : (D.DAYNAME[t.d] || '');
-  $('ev-mini').innerHTML = miniStats();
+  setMini();
   $('ev-date').textContent = e.date ? (typeof e.date === 'function' ? e.date(S) : e.date) : dateLong();
   $('ev-title').textContent = e.title;
   $('ev-sub').textContent = e.sub || '';
@@ -337,9 +366,20 @@ function fitEvent(from) {
 }
 // 选完选项以后多出结果和史实注释：正文的字号不动，先收紧注释，再放不下就让注释在框里滚动；
 // 实在放不下（注释框已经太矮）才收紧正文
-function planEvent() { evK = fitEvent(0); }
+// 大字版面：字号不收紧，右栏放不下就滚动；底下标出“下面还有”
+function evMore() { const p = document.querySelector('.ev-right'); $('ev-more').classList.toggle('hidden', !BIG || p.scrollHeight - p.scrollTop - p.clientHeight < 10); }
+document.querySelector('.ev-right').addEventListener('scroll', evMore, { passive: true });
+function planEvent() {
+  if (BIG) { evK = 0; tighten(0); document.querySelector('.ev-right').scrollTop = 0; evMore(); return; }
+  evK = fitEvent(0); evMore();
+}
 function fitResult() {
   const p = document.querySelector('.ev-right'), note = document.querySelector('.ev-result .note');
+  if (BIG) { // 选完以后把选中的那一项滚到顶上，结果紧跟在下面；“继续”钉在底部
+    tighten(0);
+    if (note) { note.classList.remove('tight', 'scroll'); note.style.maxHeight = ''; }
+    p.scrollTop = Math.max(0, $('ev-choices').offsetTop - 12); evMore(); return;
+  }
   tighten(evK);
   const over = () => p.scrollHeight - p.clientHeight;
   if (over() <= 2) return;
@@ -376,7 +416,7 @@ function showResult() {
     '<div class="btn primary" id="ev-next">继续 ▸</div>';
   res.className = 'ev-result on';
   $('ev-next').onclick = () => { Snd.click(); S.curEv = null; S.curRes = null; runQueue(); };
-  $('ev-mini').innerHTML = miniStats();
+  setMini();
   fitResult();
 }
 
@@ -386,6 +426,9 @@ let selLoc = 'wh', mapDrawn = false;
 const LABEL = { wh: 'l', mossovet: 't', kremlin: 'b', lubyanka: 'r', mod: 'b', mvd: 'r', ostankino: 'l', echo: 'l', garden: 'b', birzha: 'r', oldsq: 'r' };
 const NUDGE = { kremlin: [22, 0], mod: [-30, 0], echo: [-22, -8] };
 const INSET = { tl: [12, 12], tl2: [12, 84], tr: [556, 12], bl: [12, 448], br: [556, 448] };
+// 大字版面：标签的字大了、框宽了，市中心几个点的标签另外错开；远处的地点不放在地图里，排在地图下面一行
+const LABEL_BIG = Object.assign({}, LABEL, { lubyanka: 't', echo: 'l', birzha: 'r', oldsq: 'r' });
+const NUDGE_BIG = { kremlin: [34, 6], mod: [-44, 2], echo: [-30, -4], lubyanka: [36, -2], mossovet: [-34, 0], birzha: [0, 14], oldsq: [0, 14] };
 
 function sideOf(l) {
   if (l.special === 'foros') return S.f.gorbyContact ? 'neu' : 'iso';
@@ -451,12 +494,21 @@ function renderTop() {
     ['voice', N('voice'), S.voice, S.voice < 10],
     ['orders', '剩余指令', S.orders, false],
   ];
+  if (BIG) { // 右栏整列让给了行动，“力量对比”的三项并到这一排里（插在“剩余指令”前面）
+    const ex = C.isGK(S) ? [['def', N('def'), S.def, false], ['voice', N('voice'), S.voice, false], ['tanks', N('tanks'), S.tanks, false]]
+      : [['army', N('army'), S.army, false], ['res', N('res'), S.res, S.res <= 0], ['storm', N('storm'), S.storm, S.storm >= 70]];
+    rows.splice(rows.length - 1, 0, ...ex);
+  }
+  const SHORT = { leg: '合法性', crowd: '群众', def: '工事', tanks: '坦克', voice: '舆论', army: '军队', res: '决心', storm: '强攻', orders: '指令' };
   $('m-stats').innerHTML = rows.map(([k, n, v, warn]) => {
     let dl = '';
     if (k !== 'orders' && P[k] != null && v !== P[k]) {
       const d = v - P[k];
-      dl = '<span class="dl ' + (d * C.good(S, k) > 0 ? 'g' : 'b') + '">' + (d > 0 ? '+' : '-') + (k === 'crowd' ? C.fmtN(Math.abs(d)) : Math.abs(d)) + '</span>';
+      // 大字版面的格子窄：十万以上的人数变化只写到“万”
+      const dn = k !== 'crowd' ? Math.abs(d) : BIG && Math.abs(d) >= 100000 ? Math.round(Math.abs(d) / 10000) + '万' : C.fmtN(Math.abs(d));
+      dl = '<span class="dl ' + (d * C.good(S, k) > 0 ? 'g' : 'b') + '">' + (d > 0 ? '+' : '-') + dn + '</span>';
     }
+    if (BIG) return '<div class="stat' + (warn ? ' warn' : '') + '" title="' + n + '"><div class="k"><span>' + SHORT[k] + '</span>' + dl + '</div><div class="v">' + (k === 'crowd' ? C.fmtN(v) : k === 'orders' ? v + '/' + D.ORDERS : v) + '</div></div>';
     const val = k === 'crowd' ? num(v) : k === 'orders' ? v + '/' + D.ORDERS : v;
     return '<div class="stat' + (warn ? ' warn' : '') + '"><div class="k">' + n + '</div><div class="v">' + val + dl + '</div></div>';
   }).join('');
@@ -468,7 +520,7 @@ function renderTimeline() {
     if (i < S.turn) cls.push('past');
     if (i === S.turn) cls.push('now');
     if (t.night) cls.push('night');
-    if (i === 14 && (S.f.intel || S.turn >= 10 || C.isGK(S)) && !S.assaultDone) cls.push('risk');
+    if (i === 14 && (S.f.intel || S.turn >= 10 || C.isGK(S)) && !S.assaultDone && !S.f.finale) cls.push('risk');
     if (S.pendingAssault && i === S.turn + 1) cls.push('risk');
     if (lastD !== null && t.d !== lastD) cls.push('dayb');
     lastD = t.d;
@@ -477,12 +529,16 @@ function renderTimeline() {
   $('m-timeline').innerHTML = html;
 }
 function renderPts() {
-  const box = $('map-pts'); box.innerHTML = '';
+  const box = $('map-pts'), far = $('m-far'); box.innerHTML = ''; far.innerHTML = '';
+  const LB = BIG ? LABEL_BIG : LABEL, NG = BIG ? NUDGE_BIG : NUDGE;
   C.locs(S).forEach(l => {
     const side = sideOf(l), sel = l.id === selLoc ? ' sel' : '';
     const bar = '<div class="bar"><i style="width:' + loyPct(l) + '%"></i><u></u></div>';
     let el;
-    if (l.inset) {
+    if (l.inset && BIG) {
+      el = h('div', 'fc ' + side + sel, '<div class="mk"></div><span>' + esc(l.n) + '</span>');
+      if (anyAct(l)) el.appendChild(h('div', 'act-dot'));
+    } else if (l.inset) {
       const [x, y] = INSET[l.inset];
       el = h('div', 'inset ' + side + sel,
         '<div class="mk"></div><div class="bx"><div class="nm">' + esc(l.n) + ' <span class="ru">' + esc(l.ru) + '</span></div>' +
@@ -491,16 +547,16 @@ function renderPts() {
       if (anyAct(l)) el.appendChild(h('div', 'act-dot'));
       el.querySelector('.act-dot') && Object.assign(el.querySelector('.act-dot').style, { position: 'absolute', right: '4px', top: '4px', width: '6px', height: '6px', background: 'var(--accent)' });
     } else {
-      el = h('div', 'pt a-' + (LABEL[l.id] || 'r') + ' ' + side + sel + (l.fixed != null ? ' hq' : ''),
+      el = h('div', 'pt a-' + (LB[l.id] || 'r') + ' ' + side + sel + (l.fixed != null ? ' hq' : ''),
         '<div class="mk"></div><div class="lb"><div class="nm">' + esc(l.n) + '</div><div class="ru">' + esc(l.ru) + '</div>' + (l.special ? '' : bar) + '</div>');
       el.style.left = (l.x * 2) + 'px'; el.style.top = (l.y * 2) + 'px';
-      const ng = NUDGE[l.id];
-      if (ng) { const an = LABEL[l.id] || 'r'; el.querySelector('.lb').style.transform = (an === 't' || an === 'b' ? 'translateX(-50%) ' : '') + 'translate(' + ng[0] + 'px,' + ng[1] + 'px)'; }
+      const ng = NG[l.id];
+      if (ng) { const an = LB[l.id] || 'r'; el.querySelector('.lb').style.transform = (an === 't' || an === 'b' ? 'translateX(-50%) ' : '') + 'translate(' + ng[0] + 'px,' + ng[1] + 'px)'; }
       if (anyAct(l)) el.querySelector('.mk').appendChild(h('div', 'act-dot'));
     }
     el.onclick = () => { if (selLoc !== l.id) { selLoc = l.id; Snd.click(); renderPts(); renderSide(); } };
     el.onmouseenter = () => Snd.hover();
-    box.appendChild(el);
+    (l.inset && BIG ? far : box).appendChild(el);
   });
 }
 
@@ -536,7 +592,7 @@ function renderUnits() {
   const tk = Math.min(10, S.tanks);
   for (let i = 0; i < tk; i++) { const a = -0.9 + i * 0.32; unit(wx + Math.cos(a) * 11, wy + Math.sin(a) * 8, '#4f7fc0', 1); }
   // “雷霆”进攻路线
-  if (S.f.intel && S.turn >= 10 && !S.assaultDone) {
+  if (S.f.intel && S.turn >= 10 && !S.assaultDone && !S.f.finale) {
     c.fillStyle = '#e0745a';
     [[250, 128], [156, 150], [130, 70]].forEach(([x0, y0]) => {
       const steps = 40;
@@ -558,12 +614,16 @@ function renderSide() {
     $('m-forces').innerHTML = '<h4><span>白宫的力量</span><span>白宫失守 / 人群散去 = 政变得手</span></h4>' +
       meter('army', '白宫工事', S.def) + meter('army', '白宫舆论', S.voice) + meter('army', '倒戈坦克', Math.min(100, S.tanks * 5), S.tanks);
   } else {
-    $('m-forces').innerHTML = '<h4><span>力量对比</span><span>委员会决心归零 = 政变瓦解</span></h4>' +
+    $('m-forces').innerHTML = '<h4><span>力量对比</span><span>' + (S.f.finale ? '委员会垮了 · 收场' : '委员会决心归零 = 政变瓦解') + '</span></h4>' +
       meter('army', '军队动摇', S.army) + meter('res', '委员会决心', S.res) + meter('storm' + (S.storm >= 70 ? ' hot' : ''), '强攻准备', S.storm);
   }
 
-  let intel;
-  if (C.isGK(S) && !S.assaultDone) {
+  let intel, ib; // ib：大字版面里的两行
+  const il = (a, b) => '<div class="il1">' + a + '</div><div class="il2">' + b + '</div>';
+  if (S.f.finale) {
+    intel = '<h4><span>“雷霆”</span></h4><div class="n">委员会已经垮了，不会再有强攻。接下来是撤军、非常会议和飞往福罗斯。</div>';
+    ib = il('<span class="it">“雷霆”</span>委员会垮了 · 收场', '<span class="n">不会再有强攻。接下来是撤军、非常会议和飞往福罗斯。</span>');
+  } else if (C.isGK(S) && !S.assaultDone) {
     // 没有书面命令就下令，执行者会犹豫：按“下令之后”的局面估算（已经下了令的不再重复扣）
     const pen = !S.f.written && !S.pendingAssault && D.GKS && D.GKS.nowrit;
     const c = pen ? C.after(S, pen) : S;
@@ -572,19 +632,27 @@ function renderSide() {
       '<div class="vs">进攻 <b class="g">' + a + '</b> 防御 <b class="b">' + d + '</b> 执行门槛 <b class="n">' + C.REFUSE + '</b></div><div class="verdict">' +
       (a < C.REFUSE ? '<span class="b">进攻力量低于门槛：“阿尔法”会拒绝执行。</span>'
         : '若强攻：拿下白宫的把握约 <span class="' + (p >= 70 ? 'g' : p >= 40 ? 'w' : 'b') + '">' + p + '%</span>（巷战运气正负 35）') + '</div>';
-  } else if (S.assaultDone) intel = '<h4><span>“雷霆”</span></h4><div class="n">' + (S.pendingAssault ? '部队又在白宫周围集结。' : S.thTurn != null && S.thTurn !== 14 ? '强攻已经发生过了。' : '凌晨三点已经过去。') + '</div>';
-  else if (S.f.intel) {
+    ib = il('<span class="it">雷霆评估</span>进攻<b class="g">' + a + '</b>防御<b class="b">' + d + '</b>门槛<b class="n">' + C.REFUSE + '</b><span class="n">' + (S.pendingAssault ? '已下令，下一回合执行' : pen ? '按没有书面命令估算' : '预定 21日 03:00') + '</span>',
+      a < C.REFUSE ? '<span class="b">进攻力量低于门槛：“阿尔法”会拒绝执行。</span>'
+        : '若强攻：拿下白宫的把握约 <span class="' + (p >= 70 ? 'g' : p >= 40 ? 'w' : 'b') + '">' + p + '%</span>（巷战运气正负 35）');
+  } else if (S.assaultDone) {
+    const tx = S.pendingAssault ? '部队又在白宫周围集结。' : S.thTurn != null && S.thTurn !== 14 ? '强攻已经发生过了。' : '凌晨三点已经过去。';
+    intel = '<h4><span>“雷霆”</span></h4><div class="n">' + tx + '</div>';
+    ib = il('<span class="it">“雷霆”</span>' + (C.isGK(S) ? '白宫失守 / 人群散去 = 政变得手' : '委员会决心归零 = 政变瓦解'), '<span class="n">' + tx + '</span>');
+  } else if (S.f.intel) {
     const a = C.atk(S), d = C.dfn(S), p = Math.round(C.holdChance(S) * 100);
     const v = (S.storm < 50 && !S.pendingAssault ? '<span class="g">强攻准备不足 50，委员会可能不敢动手。</span>' : '') +
       (a < C.REFUSE ? '<span class="g">进攻力量低于门槛：特种部队会拒绝执行。</span>'
         : '若强攻：守住防线的把握约 <span class="' + (p >= 70 ? 'g' : p >= 40 ? 'w' : 'b') + '">' + p + '%</span>（巷战运气正负 35）');
     intel = '<h4><span>雷霆评估 · 预定 8月21日 03:00</span></h4><div class="vs">进攻 <b class="b">' + a + '</b> 防御 <b class="g">' + d + '</b> 执行门槛 <b class="n">' + C.REFUSE + '</b></div><div class="verdict">' + v + '</div>';
+    ib = il('<span class="it">雷霆评估</span>进攻<b class="b">' + a + '</b>防御<b class="g">' + d + '</b>门槛<b class="n">' + C.REFUSE + '</b><span class="n">预定 21日 03:00</span>', v);
   } else {
     const st = S.storm;
     const rumor = st < 30 ? '城里还算平静。' : st < 60 ? '有调兵的传言。' : st < 85 ? '强攻似乎迫在眉睫。' : '随时可能动手。';
     intel = '<h4><span>雷霆评估</span><span>情报不足</span></h4><div>' + rumor + ' <span class="n">卢比扬卡的内线也许能弄到计划。</span></div>';
+    ib = il('<span class="it">雷霆评估</span>情报不足<span class="n">　委员会决心归零 = 政变瓦解</span>', rumor + ' <span class="n">卢比扬卡的内线也许能弄到计划。</span>');
   }
-  $('m-intel').innerHTML = intel;
+  $('m-intel').innerHTML = BIG ? ib : intel;
 
   const l = C.loc(selLoc), p = D.PEOPLE[C.who(S, l)];
   const card = $('m-card'); card.innerHTML = '';
@@ -639,7 +707,7 @@ function renderBottom() {
   $('b-dec').firstChild.nodeValue = C.isGK(S) ? '委员会决定' : '总统令';
   const n = C.decrees(S).filter(d => C.decStatus(S, d).ok).length;
   $('b-dec').classList.toggle('has', n > 0);
-  $('b-dec-n').textContent = n ? '可签署 ' + n + ' 份 · D' : 'D';
+  $('b-dec-n').textContent = n ? '可签署 ' + n + ' 份' + (BIG ? '' : ' · D') : BIG ? '没有可签的' : 'D';
   $('b-end').classList.remove('confirm');
   $('b-end-n').textContent = '指令 ' + S.orders + '/' + D.ORDERS + (TOUCH ? '' : ' · Enter');
 }
@@ -770,7 +838,7 @@ function openAbout() {
     '<p>1991年8月19日至21日，苏联“国家紧急状态委员会”试图以武力夺权。俄罗斯联邦总统叶利钦和成千上万的莫斯科市民聚集在俄罗斯议会大楼——“白宫”——周围，用三天三夜让政变失败。</p>' +
     '<p>你可以选择两个阵营之一。白宫一方：每回合（三小时；深夜和最后一天是六小时）有 3 条指令，在地图上选择地点采取行动或签署总统令，坚持到委员会的决心瓦解，别让人群散去、别失去合法性，并且挺过8月21日凌晨三点。</p>' +
     '<p>委员会一方：同一张地图、同样的三天，目标相反——压住电视和人群、稳住将军们的决心，决定何时下令“雷霆”。这是一条假如历史改写的路线。</p>' +
-    '<p>操作：鼠标点击；数字键选择选项/行动；回车结束回合；Tab 切换地点；D 总统令（弹窗里按数字键签署）；C 历史纪年；H 提示（第一次失败后解锁）；Esc 菜单。触屏上长按一个行动可以看它的说明。</p>' +
+    '<p>操作：鼠标点击；数字键选择选项/行动；回车结束回合；Tab 切换地点；D 总统令（弹窗里按数字键签署）；C 历史纪年；H 提示（第一次失败后解锁）；Esc 菜单。触屏上长按一个行动可以看它的说明。手机上自动换成大字版面，标题画面右上角的“大字”可以开关。</p>' +
     '<p>本作是一部原创的历史题材同人作品：玩法类型与画面风格参考了同类回合制像素策略游戏，游戏本体的代码、像素画和文字均为原创；标题曲是柴可夫斯基《天鹅湖》组曲第1首 Scène 的芯片音乐编配，音符依据尤尔根松1900年首版总谱（已属公有领域）；序章影片用到的历史录像、照片和录音，来源见 intro/CREDITS.md。事件以史实为基础，但游戏中的数值与分支是虚构的。</p>' +
     '<p>史实注释的主要依据：J. B. Dunlop《The Rise of Russia and the Fall of the Soviet Empire》（1993）；S. Plokhy《The Last Empire》（2014）；В. 斯捷潘科夫、Е. 利索夫《克里姆林宫阴谋》（1992，经国际文传电讯社重刊的节选）；紧急委员会案起诉书节选；叶利钦总统令与紧急委员会文件原文（克里姆林宫网站、戈尔巴乔夫基金会、叶利钦中心）；1991年8月俄新社、Postfactum、国际文传电讯社的电讯和《俄罗斯报》《消息报》《生意人报》的报道。各来源说法不一时，注释中会注明。延伸阅读（核查时没能直接查阅）：Р. 皮霍亚《苏联：权力史，1945—1991》；V. Zubok《Collapse》（2021）。</p>' +
     '</div><div class="mfoot"><div class="btn" data-def="1" id="ab-close">关闭</div></div>');
@@ -786,9 +854,10 @@ function openLog() {
 function openMenu() {
   if (endTimer) return;
   modal('<h2>菜单</h2><div class="mbody mmenu">' +
-    '<div id="mm-back" data-def="1">继续游戏</div><div id="mm-chrono">历史纪年</div><div id="mm-music">音乐：' + onOff(Snd.musicOn) + '</div><div id="mm-sfx">音效：' + onOff(Snd.sfxOn) + '</div>' +
+    '<div id="mm-back" data-def="1">继续游戏</div><div id="mm-log">记录</div><div id="mm-chrono">历史纪年</div><div id="mm-music">音乐：' + onOff(Snd.musicOn) + '</div><div id="mm-sfx">音效：' + onOff(Snd.sfxOn) + '</div>' +
     '<div id="mm-restart">重新开始</div><div id="mm-title">保存并回到标题</div></div>');
   $('mm-back').onclick = () => closeModal();
+  $('mm-log').onclick = () => openLog();
   $('mm-chrono').onclick = () => openChrono();
   $('mm-music').onclick = toggleMusic;
   $('mm-sfx').onclick = toggleSfx;

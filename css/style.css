@@ -100,7 +100,7 @@ body.nocrt .scan { background: none; box-shadow: inset 0 0 120px rgba(0,0,0,.35)
 .ev-result .note { margin-top: 14px; font-size: 15px; line-height: 24px; color: var(--dim); padding: 10px 12px; border: 2px dashed var(--line); }
 .ev-result .note b { color: var(--accent); font-weight: normal; margin-right: 6px; }
 .ev-result .note.tight { font-size: 14px; line-height: 20px; padding: 6px 10px; margin-top: 10px; }
-.ev-result .note.scroll { overflow-y: auto; touch-action: pan-y; overscroll-behavior: contain; }
+.ev-result .note.scroll { overflow-y: auto; touch-action: manipulation; overscroll-behavior: contain; }
 .ev-result .note.scroll::-webkit-scrollbar { width: 8px; } .ev-result .note.scroll::-webkit-scrollbar-thumb { background: var(--line-hi); }
 .btn { display: inline-block; margin-top: 16px; padding: 10px 18px; background: var(--panel2); border: 2px solid var(--line-hi); cursor: pointer; font-size: 19px; }
 .btn:hover { border-color: var(--accent); color: #fff; }
@@ -307,7 +307,7 @@ body.nocrt .scan { background: none; box-shadow: inset 0 0 120px rgba(0,0,0,.35)
 /* ---------- 移动端 ---------- */
 html, body { height: 100%; height: 100dvh; overscroll-behavior: none; }
 body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
-.acts, .mbox .mbody, .log { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+.acts, .mbox .mbody, .log { -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: manipulation; }
 
 /* ---------- 隐藏势力与提示 ---------- */
 .legend { right: auto; top: auto; left: 300px; bottom: 8px; }
@@ -336,3 +336,180 @@ body { -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -w
 body.touch .tbtn { font-size: 17px; padding: 10px 14px; }
 body.touch .menu div { line-height: 52px; }
 body.touch .film-skip, body.touch .intro-skip { font-size: 18px; padding: 10px 16px; }
+
+/* ==========================================================================
+   大字版面（body.big）
+   手机横屏时整个舞台只有原来的一半大，19 像素的正文缩到不足 10 个 CSS 像素。
+   这一套版面还是画在 1280×720 的舞台里，但字号按“缩小一半以后仍然看得清”来定（正文 28、次要信息 20 上下），
+   放不下的内容改成可以滚动，地图界面重新排过。js/game.js 的 fit() 在触屏且缩放比例小于 0.75 时自动启用，
+   标题画面右上角的“大字”可以手动开关。
+   ========================================================================== */
+.ev-stats, .ev-more, .far { display: none; }
+
+/* ---- 标题、序章入口、开场 ---- */
+body.big .menu { top: 300px; }
+body.big .menu div { font-size: 36px; line-height: 66px; padding-left: 40px; }
+body.big .tbtn { font-size: 24px; padding: 12px 18px; }
+body.big .title-foot { font-size: 22px; line-height: 32px; }
+body.big .logo .ru { font-size: 20px; }
+body.big .fg-k { font-size: 24px; }
+body.big .fg-btns .btn { font-size: 30px; padding: 16px 28px; }
+body.big .fg-hint { font-size: 22px; }
+body.big .film-skip { font-size: 26px; padding: 12px 20px; }
+body.big .film-skip small { display: none; }
+body.big .intro-place { font-size: 24px; }
+body.big .intro-text { font-size: 40px; line-height: 60px; width: 1160px; bottom: 110px; }
+body.big .intro-hint { font-size: 22px; }
+body.big .intro-skip { font-size: 26px; padding: 12px 20px; }
+
+/* ---- 事件：左边画面小一些，下面是三项数值；右边一栏加宽，放不下就滚动 ---- */
+body.big .ev-left { width: 480px; }
+body.big .ev-left canvas { width: 480px; height: 540px; }
+body.big .ev-left::after { inset: 0 0 auto 0; height: 540px; background: linear-gradient(0deg, rgba(5,5,8,.88) 0, rgba(5,5,8,0) 30%), linear-gradient(270deg, rgba(11,12,16,1) 0, rgba(11,12,16,0) 30px); }
+body.big .ev-place { left: 22px; bottom: auto; top: 452px; }
+body.big .ev-place b { font-size: 32px; line-height: 40px; }
+body.big .ev-place span { font-size: 22px; }
+body.big .ev-stats { display: flex; position: absolute; left: 12px; right: 12px; top: 556px; gap: 8px; }
+body.big .ev-stats div { flex: 1; min-width: 0; background: var(--panel); border: 2px solid var(--line); padding: 8px 10px; font-size: 20px; line-height: 24px; color: var(--dim); white-space: nowrap; overflow: hidden; }
+body.big .ev-stats b { display: block; font-weight: normal; font-size: 32px; line-height: 40px; color: var(--paper); }
+body.big .ev-right { left: 480px; width: 800px; padding: 18px 30px 16px 30px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: manipulation; }
+body.big .ev-right::-webkit-scrollbar { width: 8px; } body.big .ev-right::-webkit-scrollbar-thumb { background: var(--line-hi); }
+body.big .ev-top { height: 34px; }
+body.big .phase { font-size: 20px; padding: 4px 10px; }
+body.big .ev-top .mini { display: none; }
+body.big .ev-date { position: absolute; right: 30px; top: 24px; margin-top: 0; font-size: 20px; }
+body.big .ev-title { font-size: 46px; line-height: 56px; margin-top: 12px; }
+body.big .ev-sub { font-size: 25px; }
+body.big .ev-text { font-size: 28px; line-height: 42px; margin-top: 14px; }
+body.big .ev-text p { margin-bottom: 12px; }
+body.big .ev-pre { font-size: 22px; line-height: 32px; }
+body.big .choice { padding: 14px 16px; gap: 16px; margin-bottom: 12px; }
+body.big .choice .num { flex-basis: 38px; height: 38px; line-height: 38px; font-size: 22px; }
+body.big .choice .tx { font-size: 28px; line-height: 38px; }
+body.big .chips { font-size: 22px; line-height: 32px; }
+body.big .chips span { margin-right: 14px; }
+body.big .ev-result .rt { font-size: 28px; line-height: 42px; padding: 16px 18px; }
+body.big .ev-result .note { font-size: 23px; line-height: 35px; padding: 12px 14px; }
+body.big .btn { font-size: 28px; padding: 14px 26px; }
+body.big #ev-next { display: block; text-align: center; position: sticky; bottom: 0; margin-top: 16px; background: #1d1a14; box-shadow: 0 0 0 6px var(--bg), 0 -18px 16px 4px var(--bg); }
+body.big .ev-more { display: block; position: absolute; left: 480px; right: 0; bottom: 0; height: 54px; padding-top: 22px; text-align: center; font-size: 22px; line-height: 28px; color: var(--accent); background: linear-gradient(180deg, rgba(11,12,16,0), rgba(11,12,16,.97) 60%); pointer-events: none; z-index: 3; }
+
+/* ---- 地图：上面一排数值，左边地图（只留市中心那一块）＋远处的地点＋“雷霆”评估＋按钮，右边整列是选中地点的行动 ---- */
+body.big .topbar { left: 10px; right: 10px; top: 8px; height: 70px; gap: 6px; }
+body.big .datebox { width: 212px; padding: 4px 10px 0; }
+body.big .datebox .d { font-size: 24px; line-height: 28px; }
+body.big .datebox .d .dif { font-size: 16px; line-height: 20px; margin-top: 3px; }
+body.big .datebox .w { font-size: 18px; line-height: 22px; }
+body.big .stats { gap: 6px; }
+body.big .stat { padding: 3px 6px 0 8px; min-width: 0; }
+body.big .stat .k { font-size: 19px; line-height: 24px; white-space: nowrap; display: flex; justify-content: space-between; }
+body.big .stat .v { font-size: 28px; line-height: 34px; margin-top: 2px; white-space: nowrap; }
+body.big .stat .dl { font-size: 16px; margin-left: 2px; }
+body.big .timeline { left: 20px; right: auto; top: 63px; width: 196px; height: 9px; gap: 1px; }
+body.big .timeline .lab { display: none; }
+body.big .timeline .c { font-size: 0; line-height: 0; border-width: 1px; }
+body.big .timeline .c.dayb { margin-left: 4px; }
+body.big .mapwrap { left: 10px; top: 86px; width: 704px; height: 426px; }
+body.big .mapwrap canvas, body.big #map-pts { left: -72px; top: -12px; }
+body.big .legend { left: 6px; bottom: 6px; font-size: 18px; line-height: 26px; padding: 4px 8px; }
+body.big .sq { width: 13px; height: 13px; }
+body.big .pt .mk { left: -11px; top: -11px; width: 22px; height: 22px; }
+body.big .pt.hq .mk { left: -13px; top: -13px; width: 26px; height: 26px; }
+body.big .pt .mk::after { left: 4px; top: 4px; width: 10px; height: 10px; }
+body.big .pt .mk::before { inset: -12px; }
+body.big .pt .act-dot { width: 8px; height: 8px; right: -5px; top: -5px; }
+body.big .pt .lb { min-width: 52px; padding: 2px 6px 5px; }
+body.big .pt .lb .nm { font-size: 20px; line-height: 25px; }
+body.big .pt .lb .ru { display: none; }
+body.big .pt .lb .bar { height: 5px; margin-top: 2px; }
+body.big .pt.a-l .lb { right: 19px; top: -19px; } body.big .pt.a-r .lb { left: 19px; top: -19px; }
+body.big .pt.a-b .lb { top: 19px; } body.big .pt.a-t .lb { bottom: 19px; }
+body.big .far { display: flex; position: absolute; left: 10px; top: 518px; width: 704px; height: 46px; gap: 6px; }
+body.big .far .fc { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 6px; background: var(--panel); border: 2px solid var(--line); font-size: 19px; white-space: nowrap; cursor: pointer; position: relative; }
+body.big .far .fc span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+body.big .far .fc.sel { border-color: var(--accent); background: #1d1a14; }
+body.big .far .fc .mk { flex: 0 0 16px; height: 16px; border: 2px solid #000; }
+body.big .far .fc.ours .mk { background: var(--ours); } body.big .far .fc.theirs .mk { background: var(--theirs); } body.big .far .fc.neu .mk { background: var(--neu); } body.big .far .fc.iso .mk { background: #555; }
+body.big .far .fc .act-dot { position: absolute; right: 3px; top: 3px; width: 8px; height: 8px; background: var(--accent); }
+body.big .side { display: contents; }
+body.big #m-forces { display: none; }
+body.big #m-intel { position: absolute; left: 10px; top: 570px; width: 704px; height: 62px; padding: 5px 12px; font-size: 20px; line-height: 25px; overflow: hidden; }
+body.big #m-intel .il1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.big #m-intel .il1 .it { color: var(--accent); margin-right: 12px; }
+body.big #m-intel .il1 b { font-weight: normal; font-size: 22px; margin: 0 10px 0 2px; }
+body.big #m-intel .il2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.big #m-card { position: absolute; left: 722px; top: 86px; width: 548px; height: 626px; padding: 9px 12px; }
+body.big .card .hd canvas { width: 72px; height: 72px; flex-basis: 72px; }
+body.big .card .hd .t1 { font-size: 30px; line-height: 34px; }
+body.big .card .hd .t1 small { display: none; }
+body.big .card .hd .t2 { font-size: 20px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 430px; }
+body.big .card .hd .t3 { font-size: 21px; line-height: 24px; }
+body.big .card .lbar { height: 8px; margin: 8px 0 3px; }
+body.big .card .lbl2 { font-size: 17px; }
+body.big .card .desc { font-size: 20px; line-height: 28px; margin: 5px 0 8px; }
+body.big .meter { height: 28px; }
+body.big .meter .k { width: 110px; font-size: 20px; }
+body.big .meter .v { width: 40px; font-size: 20px; }
+body.big .meter .segs { height: 14px; }
+body.big .act { padding: 8px 12px; gap: 12px; margin-bottom: 6px; }
+body.big .act .num { flex-basis: 34px; height: 34px; line-height: 34px; font-size: 20px; }
+body.big .act .nm { font-size: 26px; line-height: 32px; }
+body.big .act .nm small { font-size: 19px; }
+body.big .act .chips { font-size: 20px; line-height: 28px; margin-top: 2px; }
+body.big .act .chips span { margin-right: 12px; }
+body.big .act .why { font-size: 20px; line-height: 26px; }
+body.big .acts-more { height: 40px; padding-top: 14px; font-size: 20px; line-height: 24px; }
+body.big .acts::-webkit-scrollbar { width: 10px; }
+body.big .bottombar { left: 10px; right: auto; top: 638px; width: 704px; height: 74px; gap: 6px; }
+body.big .log { display: none; }
+body.big .bbtn { flex: 1 1 100px; width: auto; font-size: 26px; padding-top: 8px; white-space: nowrap; }
+body.big .bbtn small { font-size: 17px; margin-top: 2px; }
+body.big .bbtn.hint { width: auto; }
+body.big #b-dec { flex: 1.5 1 150px; }
+body.big .bbtn.end { flex: 2 1 190px; width: auto; }
+body.big .toast { left: 10px; top: 86px; width: 704px; padding: 14px 16px; }
+body.big .toast .tt { font-size: 20px; }
+body.big .toast .tx { font-size: 25px; line-height: 36px; }
+
+/* ---- 弹窗 ---- */
+body.big .mbox { width: 1180px; max-height: 700px; padding: 20px 26px; }
+body.big .mbox h2 { font-size: 36px; }
+body.big .mbox .msub { font-size: 22px; line-height: 30px; }
+body.big .mbox .mbody::-webkit-scrollbar { width: 10px; }
+body.big .rep { font-size: 25px; line-height: 38px; padding: 10px 0; }
+body.big .rep .chips { font-size: 21px; }
+body.big .deltas div { font-size: 22px; padding: 8px 12px; }
+body.big .dec { padding: 14px; gap: 16px; }
+body.big .dec .seal { flex-basis: 78px; height: 78px; font-size: 18px; line-height: 22px; }
+body.big .dec .n1 { font-size: 27px; } body.big .dec .n1 small { font-size: 21px; } body.big .dec .n1 .kn { display: none; }
+body.big .dec .dd { font-size: 22px; line-height: 32px; }
+body.big .dec .why { font-size: 21px; }
+body.big .dec .btn { font-size: 26px; padding: 14px 22px; }
+body.big .chr .ct { font-size: 26px; } body.big .chr .ct small { font-size: 19px; }
+body.big .chr .cn { font-size: 22px; line-height: 34px; }
+body.big .about p { font-size: 23px; line-height: 36px; }
+body.big .mmenu div { font-size: 28px; padding: 11px 20px; margin-bottom: 8px; }
+body.big .side-card { padding: 20px; }
+body.big .side-card .sc-k { font-size: 40px; } body.big .side-card .sc-n { font-size: 22px; }
+body.big .side-card .sc-d { font-size: 24px; line-height: 36px; min-height: 108px; } body.big .side-card .sc-h { display: none; }
+body.big .diffs .dl { font-size: 22px; } body.big .diffs .dbtn { font-size: 26px; padding: 10px 22px; } body.big .diffs .dd { font-size: 21px; }
+body.big .hint-on { font-size: 21px; }
+body.big .mbody.hints .hint-row { font-size: 24px; line-height: 36px; padding: 10px 14px; }
+body.big .hint-rules .lbl { font-size: 20px; } body.big .hint-rules p { font-size: 21px; line-height: 32px; }
+
+/* ---- 结局：文字栏加宽，可以滚动，按钮钉在底部 ---- */
+body.big .end-shade { background: linear-gradient(90deg, rgba(5,5,8,.95) 0, rgba(5,5,8,.9) 62%, rgba(5,5,8,.25) 84%, rgba(5,5,8,0) 100%); }
+body.big .end-panel { left: 40px; top: 22px; width: 830px; bottom: 12px; padding-right: 12px; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; touch-action: manipulation; }
+body.big .end-panel::-webkit-scrollbar { width: 8px; } body.big .end-panel::-webkit-scrollbar-thumb { background: var(--line-hi); }
+body.big .end-kind { font-size: 20px; padding: 4px 10px; }
+body.big .end-title { font-size: 60px; line-height: 72px; margin-top: 10px; }
+body.big .end-sub { font-size: 27px; }
+body.big .end-text { font-size: 25px; line-height: 39px; }
+body.big .end-text p { margin-bottom: 12px; }
+body.big .end-stats div { font-size: 19px; padding: 6px 12px; } body.big .end-stats b { font-size: 27px; }
+body.big .end-tags div { font-size: 20px; padding: 6px 12px; }
+body.big .end-epi { font-size: 23px; }
+body.big .end-btns { position: sticky; bottom: 0; flex-wrap: wrap; margin-top: 14px; padding: 14px 0 2px; background: linear-gradient(0deg, rgba(5,5,8,.98) 72%, rgba(5,5,8,0)); }
+body.big .end-btns .btn { margin-top: 0; font-size: 26px; padding: 12px 20px; }
+body.big .bbtn { display: flex; flex-direction: column; justify-content: center; padding-top: 0; }
+body.big #b-menu small, body.big #b-chrono small, body.big #b-hint small { display: none; }

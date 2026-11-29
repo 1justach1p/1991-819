@@ -7,7 +7,7 @@ canvas{image-rendering:pixelated;border:1px solid #333;display:block}
 .it{display:flex;flex-direction:column;gap:4px}
 h2{font-size:15px;color:#e8a33c;margin:18px 0 8px}
 </style></head><body>
-<div>用法：?only=wh,title 只看指定场景；?faces / ?map 只看头像 / 地图</div>
+<div>用法：?only=wh,title 只看指定场景；?k=4 放大倍数；?size=wide / narrow 只看一种宽度；?faces / ?map 只看头像 / 地图</div>
 <div id="out"></div>
 <script src="../js/data.js"></script>
 <script src="../js/art.js"></script>
@@ -18,11 +18,12 @@ h2{font-size:15px;color:#e8a33c;margin:18px 0 8px}
 <script>
 const q = new URLSearchParams(location.search), only = q.get('only') ? q.get('only').split(',') : null;
 const out = document.getElementById('out');
+const K = Math.max(1, +q.get('k') || 2), SIZE = q.get('size');
 const SPECS = [
   {n:'title',tod:'night'},
   {n:'wh',tod:'dawn'},{n:'wh',tod:'day',crowd:2,tanks:2},{n:'wh',tod:'dusk',crowd:3,barricade:1,tanks:1},
   {n:'wh',tod:'night',crowd:2,fires:1,tanks:1,barricade:1,search:1,rain:1},
-  {n:'wh',tod:'day',crowd:4,flags:1,tanks:1,barricade:1},
+  {n:'wh',tod:'day',crowd:4,flags:1,tanks:1,barricade:1,balloon:1},
   {n:'wh',tod:'dawn',crowd:4,flags:1,flag:'tri',tanks:1},
   {n:'wh',tod:'night',crowd:0,tanks:3,flag:'ussr',smoke:1},
   {n:'wh',tod:'night',crowd:2,bmd:2},{n:'wh',tod:'day',crowd:2,search:1},
@@ -33,8 +34,9 @@ const SPECS = [
   {n:'leningrad',tod:'day'},{n:'leningrad',tod:'day',empty:1},
   {n:'tunnel',tod:'night'},
   {n:'tv',tod:'dawn'},{n:'tv',tod:'night',news:1},
-  {n:'press',tod:'dusk'},{n:'phone',tod:'night'},{n:'phone',tod:'day'},{n:'phone',tod:'dusk'},{n:'radio',tod:'day'},{n:'mod',tod:'day'},
+  {n:'press',tod:'dusk'},{n:'phone',tod:'night'},{n:'phone',tod:'day'},{n:'phone',tod:'dusk'},{n:'phone',tod:'night',wh:1},{n:'phone',tod:'day',wh:1},{n:'radio',tod:'day'},{n:'mod',tod:'day'},
   {n:'dacha',tod:'dawn'},{n:'foros',tod:'day'},{n:'foros',tod:'dusk'},
+  {n:'hall',tod:'day'},{n:'studio',tod:'night'},{n:'sverdlovsk',tod:'day'},{n:'mines',tod:'dawn'},
 ];
 function sec(t){ const h=document.createElement('h2'); h.textContent=t; out.appendChild(h); const r=document.createElement('div'); r.className='row'; out.appendChild(r); return r; }
 function cv(w,h,k){ const c=document.createElement('canvas'); c.width=w; c.height=h; c.style.width=w*k+'px'; c.style.height=h*k+'px'; return c; }
@@ -44,8 +46,8 @@ const showMap = q.has('map') || (!only && !q.has('faces'));
 if (!q.has('faces') && !q.has('map')) {
   const row = sec('场景（已注册：' + Art.scenes().join(', ') + '）');
   SPECS.filter(s => !only || only.includes(s.n)).forEach(s => {
-    const a = cv(320,180,2); item(row, JSON.stringify(s) + ' 320×180', a); Art.mount(a, s);
-    const b = cv(160,180,2); item(row, '160×180', b); Art.mount(b, s);
+    if (SIZE !== 'narrow') { const a = cv(320,180,K); item(row, JSON.stringify(s) + ' 320×180', a); Art.mount(a, s); }
+    if (SIZE !== 'wide') { const b = cv(160,180,K); item(row, JSON.stringify(s) + ' 160×180', b); Art.mount(b, s); }
   });
 }
 if (showFaces) {

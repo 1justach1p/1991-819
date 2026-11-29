@@ -20,6 +20,17 @@ cd "$(dirname "$0")/.."
 rm -rf site
 mkdir site
 cp -R index.html css js fonts intro site/
+# 缓存：index.html 仍然每次都验证（Cloudflare 的默认）；css/js 的地址带 ?v= 版本号、字体不会变，让浏览器缓存 30 天，
+# 不必每次打开都逐个文件去问一遍。改了 css/js 一定要把 index.html 里的 ?v= 加一（见 CLAUDE.md）。
+# /intro/ 走 Pages Function（functions/intro），_headers 对它不起作用。
+cat > site/_headers <<'HDR'
+/css/*
+  Cache-Control: public, max-age=2592000
+/js/*
+  Cache-Control: public, max-age=2592000
+/fonts/*
+  Cache-Control: public, max-age=2592000
+HDR
 LIMIT=$((25 * 1024 * 1024))
 big=0
 for f in $(find site -type f); do

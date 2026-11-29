@@ -22,7 +22,10 @@ function base(side, id) {
   if (R() < 0.3) s.used['republics.promise'] = true;
   if (R() < 0.3) s.used['republics.nazarbayev'] = true;
   s.lastTh = pickOf([undefined, 'th_quiet', 'th_refused', 'th_repelled']);
-  if (id === 'ural') { s.dec.d62 = s.f.lobov = s.f.reserve = true; s.lose = pickOf(['lose_storm', 'lose_crowd']); s.leg = Math.max(25, s.leg); }
+  if (id === 'ural') { // 备用指挥所至少提前 C.URAL_AGE 个回合启用，合法性不低于 C.URAL_LEG
+    s.dec.d62 = s.f.lobov = s.f.reserve = true; s.lose = pickOf(['lose_storm', 'lose_crowd']); s.leg = Math.max(C.URAL_LEG, s.leg);
+    s.cd['ural.bunker'] = s.turn - C.URAL_AGE - Math.floor(R() * 4) + 1;
+  }
   if (id === 'split') { s.split = true; s.sep = 100; }
   if (id === 'junta') { if (R() < 0.34) { s.gkEnd = 'junta'; s.hard = 100; } else if (R() < 0.5) { s.gkEnd = pickOf(['arrest', 'sign']); s.hard = 60 + Math.floor(R() * 40); } else { s.lose = pickOf(['lose_storm', 'lose_crowd', 'lose_leg']); s.hard = 60 + Math.floor(R() * 40); } } // 强攻、人群、合法性这三种赢法设的是 s.lose，不是 gkEnd
   C.norm(s);

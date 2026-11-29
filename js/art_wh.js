@@ -1,7 +1,8 @@
 /* 1991 · 八一九 —— 白宫系列场景
-   wh    : 白宫（俄罗斯联邦最高苏维埃大楼）正立面。选项 crowd 0-4 / flags / tanks 0-3 / barricade / fires 0-2 / search / rain / smoke / flag
-   title : 标题背景（夜、雨、探照灯、篝火、街垒、人群、左下大坦克）
-   tank  : 110 号坦克上的讲话（中午）；defect → 倒戈的坦克排成一列，天线上插三色旗 */
+   wh    : 白宫（俄罗斯联邦最高苏维埃大楼）临河的正立面。选项 crowd 0-4 / flags / tanks 0-3 / bmd / barricade / fires 0-2 / search / rain / smoke / flag / balloon
+   title : 标题背景（夜、雨、探照灯、篝火、街垒、人群、中间偏右的大坦克）
+   tank  : 110 号坦克上的讲话（中午）；defect → 倒戈的坦克排成一列，天线上插三色旗
+   楼的样子照 1991 年 8 月的新闻录像和照片画，见 drawWH / whClose 前面的说明。 */
 (function () {
 'use strict';
 if (!window.Art) return;
@@ -220,7 +221,12 @@ function reflect(c, w, yG, rows, a) {
   c.globalAlpha = 1;
 }
 
-/* ---------------- 白宫立面 ---------------- */
+/* ---------------- 白宫立面 ----------------
+   照着照片画：1991 年 8 月的新闻录像（ABC、美联社）和临河正立面的照片。
+   · 塔楼是一块又宽又扁的白色板楼：宽约为裙楼的一半，高出裙楼屋面约两个裙楼高，两端是大圆角；
+     顶上两层是一圈密排竖肋的“冠”，正中一座小钟楼，钟楼上立旗杆。
+   · 裙楼：两端是凸出来、略高的实墙端楼（正中一条竖窗），之间是通高壁柱夹着深色玻璃的立面，上面一道檐口。
+   · 下面是花岗石基座：正中大台阶，两侧的坡道向外、向下落到街面。 */
 function winRow(c, x0, x1, y, wh, pitch, gw, st) {
   const p = st.p;
   let run = 0, on = false;
@@ -242,99 +248,127 @@ function drawWH(c, cx, yG, BW, tod, o, L, seed) {
   cx = Math.round(cx); BW = Math.round(BW);
   const k = BW / 205;
   const bx0 = cx - (BW >> 1), bx1 = bx0 + BW;
-  let TW = Math.round(BW * 0.31); TW += TW & 1;
+  const SH = Math.max(5, Math.round(8 * k));            // 基座
+  const LH = Math.max(17, Math.round(27 * k));          // 裙楼
+  const WW = Math.max(14, Math.round(BW * 0.15));       // 端楼宽
+  const WX = Math.max(2, Math.round(4 * k));            // 端楼比裙楼高出的一截
+  let TW = Math.round(BW * 0.53); TW += TW & 1;         // 塔楼宽
+  const nF = Math.max(9, Math.round(15 * k));           // 塔楼在裙楼以上看得见的层数（每层 3 像素）
+  const CH = Math.max(7, Math.round(10 * k));           // 顶上的“冠”
+  const TH = nF * 3 + CH;
+  const CR = Math.max(4, Math.round(TW * 0.085));       // 圆角在正面上占的宽度
+  const yS = yG - SH, yP = yS - LH, yT = yP - TH, yF0 = yT + CH;
   const tx0 = cx - TW / 2, tx1 = tx0 + TW;
-  const WW = Math.max(8, Math.round(BW * 0.115));
-  let PW = Math.round(TW * 1.36); PW += PW & 1;
-  const px0 = cx - PW / 2, px1 = px0 + PW;
-  const yP = yG - 30, yWt = yG - 36, yTw0 = yP - 2 - 60, yT = yTw0 - 7;
   const pLit = o.pLit != null ? o.pLit : (o.smoke ? p.pLit * 0.3 : p.pLit);
   const st = { r, pLit, f: 1, p, flick: pLit > 0 ? L.flick : null,
     litCol: () => { const v = r(); return v < 0.55 ? LIT[0] : v < 0.8 ? LIT[1] : v < 0.92 ? LIT[3] : LIT[2]; } };
-  const pw = k < 0.8 ? 2 : 3, sd = k < 0.8 ? 3 : 4;
+  // 圆角：越靠边，墙面越转向侧面。光从左前方来，右边那一端暗得多
+  const edge = x => { const dl = x - tx0, dr = tx1 - 1 - x; return dl < CR ? -(1 - dl / CR) : dr < CR ? 1 - dr / CR : 0; };
+  const lum = u => (u < 0 ? 1 - 0.14 * u * u : 1 - 0.42 * Math.pow(u, 1.5));
 
   /* 塔楼 */
-  R(c, tx1, yT + 2, sd, yP - yT - 2, p.side);
-  R(c, tx0, yT, TW, yP - yT, p.mull);
-  for (let f = 0; f < 20; f++) {
-    const y = yTw0 + f * 3;
-    R(c, tx0, y + 2, TW, 1, p.wall);
-    R(c, tx1, y + 2, sd, 1, shade(p.side, 1.15));
+  for (let x = tx0; x < tx1; x++) { const f = lum(edge(x)); R(c, x, yT, 1, yP - yT, shade(p.mull, f)); }
+  for (let f = 0; f < nF; f++) {
+    const y = yF0 + f * 3;
+    for (let x = tx0; x < tx1; x++) R(c, x, y + 2, 1, 1, shade(p.wall, lum(edge(x))));
     st.f = 0.3 + r() * 1.4;
-    winRow(c, tx0 + pw + 1, tx1 - pw - 1, y, 2, 3, 2, st);
-    R(c, tx1, y, sd, 2, r() < pLit * 0.5 ? shade(LIT[1], 0.7) : shade(p.win, 0.9));
+    winRow(c, tx0 + CR, tx1 - CR, y, 2, 3, 2, st);
+    // 圆角上的窗：挤得更密、更暗
+    for (const sd of [-1, 1]) for (let i = 1; i < CR; i += 2) {
+      const x = sd < 0 ? tx0 + i : tx1 - 1 - i, lf = lum(edge(x));
+      const lit = r() < pLit * st.f * (sd < 0 ? 0.9 : 0.55);
+      R(c, x, y, 1, 2, lit ? shade(LIT[1], 0.55 + 0.35 * lf) : shade(p.win, 0.8 + 0.2 * lf));
+    }
   }
-  R(c, tx0, yP - 2, TW, 2, p.wall);
-  R(c, tx0, yT, pw, yP - yT, p.lt); R(c, tx1 - pw, yT, pw, yP - yT, p.lt); R(c, tx1 - 1, yT + 7, 1, yP - yT - 7, p.wall);
-  // 顶部女儿墙
-  R(c, tx0, yT, TW, 7, p.lt); R(c, tx0 - 1, yT, TW + 2, 1, shade(p.lt, 1.08)); R(c, tx0, yT + 6, TW, 1, p.dk);
-  for (let x = tx0 + pw + 1; x < tx1 - pw - 1; x += 3) R(c, x, yT + 2, 2, 3, p.wall);
-  R(c, tx1, yT + 1, sd, 6, shade(p.side, 1.12));
-  // 钟楼
-  let cw = Math.max(10, Math.round(TW * 0.36)); cw += cw & 1;
-  const ccx0 = cx - cw / 2, ch = 9, cy0 = yT - ch;
-  R(c, ccx0, cy0, cw, ch, p.wall); R(c, ccx0 + cw, cy0 + 1, 2, ch - 1, p.side);
+  // 冠：两层通高的密排竖肋，上面一道白色的压顶
+  for (let x = tx0; x < tx1; x++) {
+    const f = lum(edge(x)), odd = (x - tx0) & 1;
+    R(c, x, yT + 2, 1, CH - 3, shade(odd ? p.lt : p.dk, f));
+    R(c, x, yT, 1, 2, shade(p.lt, f * 1.06)); R(c, x, yT + CH - 1, 1, 1, shade(p.dk, f));
+  }
+  R(c, tx0 + CR, yT, TW - CR * 2, 1, shade(p.lt, 1.12));
+  // 钟楼、旗杆
+  let cw = Math.max(8, Math.round(TW * 0.1)); cw += cw & 1;
+  const ccx0 = cx - cw / 2, ch = Math.max(7, Math.round(9 * k)), cy0 = yT - ch;
+  R(c, ccx0, cy0, cw, ch, p.wall); R(c, ccx0 + cw - 2, cy0 + 1, 2, ch - 1, p.side);
   R(c, ccx0 - 1, cy0, cw + 2, 1, p.lt); R(c, ccx0, cy0 + 1, 1, ch - 1, p.lt);
   const face = tod === 'night' || tod === 'dusk' ? '#d8c48a' : tod === 'dawn' ? '#c0b0a6' : '#d4d2c8';
-  fillEllipse(c, cx, cy0 + 5, 2, 2, face);
-  P(c, cx, cy0 + 4, '#1a1a1a'); P(c, cx, cy0 + 5, '#1a1a1a'); P(c, cx + 1, cy0 + 5, '#1a1a1a');
+  fillEllipse(c, cx, cy0 + Math.round(ch / 2), 2, 2, face);
+  P(c, cx, cy0 + Math.round(ch / 2) - 1, '#1a1a1a'); P(c, cx, cy0 + Math.round(ch / 2), '#1a1a1a'); P(c, cx + 1, cy0 + Math.round(ch / 2), '#1a1a1a');
   R(c, cx - 2, cy0 - 2, 4, 2, p.wall); R(c, cx - 2, cy0 - 2, 4, 1, p.lt);
   const poleTop = cy0 - 2 - clamp(cy0 - 5, 6, 15);
   R(c, cx, poleTop, 1, cy0 - 2 - poleTop, tint('#a8a8a4', tod)); P(c, cx, poleTop - 1, tint('#d0b860', tod));
   L.pole = { x: cx, y: poleTop };
 
-  /* 裙楼 */
-  R(c, bx0, yP, BW, yG - yP, p.wall);
-  R(c, bx0, yP, BW, 1, p.lt); R(c, bx0, yP + 2, BW, 1, p.dk);
-  for (let f = 0; f < 6; f++) { st.f = 0.4 + r() * 1.2; winRow(c, bx0 + WW + 2, bx1 - WW - 2, yP + 4 + f * 4, 2, 3, 2, st); }
-  // 两端翼楼
+  /* 裙楼：通高壁柱夹着深色玻璃 */
+  const cx0 = bx0 + WW, cx1 = bx1 - WW, at = Math.max(3, Math.round(5 * k)), bs = 2;
+  R(c, cx0, yP, cx1 - cx0, LH, p.lt);
+  R(c, cx0, yP, cx1 - cx0, 1, shade(p.lt, 1.1)); R(c, cx0, yP + at - 1, cx1 - cx0, 1, p.dk);          // 檐口
+  for (let x = cx0 + 1; x < cx1 - 1; x += 2) P(c, x, yP + at - 2, p.wall);                              // 檐口下的一排小齿
+  const gy0 = yP + at, gh = LH - at - bs, pier = k < 0.8 ? 2 : 3, glass = k < 0.8 ? 3 : 4, pitch = pier + glass;
+  const nb = Math.floor((cx1 - cx0 - pier) / pitch), gx0 = cx0 + Math.round((cx1 - cx0 - (nb * pitch + pier)) / 2);
+  R(c, cx0, gy0, cx1 - cx0, gh, p.mull);
+  for (let b = 0; b < nb; b++) {
+    const x = gx0 + pier + b * pitch;
+    R(c, x, gy0, glass, gh, p.win); R(c, x, gy0, glass, 1, p.win2);
+    st.f = 0.4 + r() * 1.2;
+    for (let y = gy0 + 1; y + 3 <= gy0 + gh; y += 4) {
+      if (r() < pLit * st.f * 0.9) { const col = st.litCol(); R(c, x, y, glass, 3, col); R(c, x, y + 2, glass, 1, shade(col, 0.84)); }
+      R(c, x, y + 3, glass, 1, shade(p.win2, 1.1));                                                     // 楼板
+    }
+  }
+  for (let b = 0; b <= nb; b++) { const x = gx0 + b * pitch; R(c, x, gy0, pier, gh, p.lt); R(c, x + pier - 1, gy0, 1, gh, p.wall); }
+  R(c, cx0, yS - bs, cx1 - cx0, bs, p.wall); R(c, cx0, yS - 1, cx1 - cx0, 1, p.dk);
+  /* 两端的端楼：实墙，正中一条竖窗 */
   for (const wx0 of [bx0, bx1 - WW]) {
-    R(c, wx0, yWt, WW, yG - yWt, p.lt);
-    R(c, wx0 - 1, yWt, WW + 2, 1, shade(p.lt, 1.08)); R(c, wx0, yWt + 2, WW, 1, p.dk);
-    for (let f = 0; f < 7; f++) { st.f = 0.4 + r() * 1.2; winRow(c, wx0 + 2, wx0 + WW - 2, yWt + 4 + f * 4, 2, 3, 2, st); }
+    const wy = yP - WX;
+    R(c, wx0, wy, WW, yS - wy, p.lt);
+    R(c, wx0 - 1, wy, WW + 2, 1, shade(p.lt, 1.1)); R(c, wx0, wy + 2, WW, 1, p.dk);
+    for (let y = wy + 9; y < yS - 3; y += 7) R(c, wx0 + 1, y, WW - 2, 1, shade(p.lt, 0.95));          // 石材的横缝
+    const sw = Math.max(2, Math.round(3 * k)), sx = wx0 + ((WW - sw) >> 1), sy = wy + Math.max(7, Math.round(9 * k));
+    R(c, sx - 1, sy - 1, sw + 2, yS - 4 - sy + 2, p.wall);
+    R(c, sx, sy, sw, yS - 4 - sy, p.win); R(c, sx, sy, sw, 1, p.win2);
+    for (let y = sy + 3; y < yS - 5; y += 4) { if (r() < pLit * 0.7) R(c, sx, y - 2, sw, 2, st.litCol()); R(c, sx, y, sw, 1, p.win2); }
+    R(c, sx, wy + 4, sw, 2, p.wall); P(c, sx + (sw >> 1), wy + 4, p.dk);                                // 窗顶上的浮雕
+    R(c, wx0 + WW - 1, wy + 1, 1, yS - wy - 1, p.dk);
   }
-  R(c, bx0 + WW, yP + 3, 1, yG - yP - 3, p.dk); R(c, bx1 - WW - 1, yP + 3, 1, yG - yP - 3, p.dk);
-  R(c, bx1 - 1, yWt + 1, 1, yG - yWt - 1, p.dk);
-  /* 中央门廊（微凸的弧形） */
-  const pTop = yP - 3;
-  for (let x = px0; x < px1; x++) { const d = Math.abs(x + 0.5 - cx) / (PW / 2); R(c, x, pTop, 1, yG - pTop, mix(p.lt, p.dk, d * d * 0.55)); }
-  R(c, px0 - 1, pTop, PW + 2, 1, shade(p.lt, 1.1)); R(c, px0, pTop + 2, PW, 1, p.dk);
-  for (let f = 0; f < 2; f++) { st.f = 0.5 + r(); winRow(c, px0 + 3, px1 - 3, yP + 4 + f * 4, 2, 3, 2, st); }
-  const yC = yP + 12;
-  R(c, px0, yC, PW, 3, shade(p.lt, 1.04)); R(c, px0, yC + 3, PW, 1, p.dk);
-  const colTop = yC + 4, colH = yG - 3 - colTop;
-  const inter = { day: '#2a2c30', dawn: '#2c2228', dusk: '#4a3020', night: '#4e361c' }[tod];
-  R(c, px0 + 1, colTop, PW - 2, colH, inter);
-  if (tod === 'night' || tod === 'dusk') R(c, px0 + 1, colTop + colH - 4, PW - 2, 4, tod === 'night' ? '#7a5428' : '#6a4426');
-  for (let x = px0 + 2; x + 2 <= px1 - 1; x += 4) {
-    const d = Math.abs(x + 1 - cx) / (PW / 2), cc = mix(p.lt, p.dk, d * d * 0.5);
-    R(c, x, colTop, 2, colH, cc); R(c, x + 1, colTop + 1, 1, colH - 1, shade(cc, 0.86)); R(c, x - 1, colTop, 4, 1, cc);
+  R(c, cx0, yP + 1, 1, LH - 1, p.dk); R(c, cx1 - 1, yP + 1, 1, LH - 1, shade(p.dk, 1.1));              // 端楼凸出来，在裙楼上投一道影
+  /* 基座：正中大台阶，两侧坡道 */
+  const gr = tint('#7c6258', tod), grL = tint('#a89488', tod), grD = tint('#4c3a36', tod), stp = tint('#b8ada0', tod);
+  let PW = Math.round(BW * 0.3); PW += PW & 1;
+  const px0 = cx - PW / 2, px1 = px0 + PW;
+  R(c, bx0, yS, BW, SH, gr); R(c, bx0, yS, BW, 1, grL); R(c, bx0, yG - 1, BW, 1, grD);
+  for (const sd of [-1, 1]) {                                                                           // 坡道：靠近台阶处最高，向两端落到地面
+    const xa = sd < 0 ? px0 - 1 : px1, xb = sd < 0 ? bx0 + Math.round(WW * 0.35) : bx1 - Math.round(WW * 0.35);
+    poly(c, [[xa, yS + 1], [xa, yG], [xb, yG]], shade(gr, 1.16));
+    line(c, xa, yS + 1, xb, yG - 1, grL);
+    R(c, Math.min(xa, xb), yG - 1, Math.abs(xb - xa), 1, grD);
   }
-  /* 基座、台阶 */
-  R(c, bx0, yG - 3, BW, 3, p.plinth); R(c, bx0, yG - 3, BW, 1, shade(p.plinth, 1.25));
-  for (let i = 0; i < 6; i++) { const sw = PW + 4 + i * 6; R(c, cx - (sw >> 1), yG - 2 + i, sw, 1, i % 2 ? shade(p.plinth, 0.9) : shade(p.lt, 0.8)); }
-  /* 蓝杉 */
+  for (let i = 0; i < SH; i++) R(c, px0, yS + i, PW, 1, i % 2 ? shade(stp, 0.78) : stp);              // 台阶
+  R(c, px0 - 1, yS, 1, SH, grD); R(c, px1, yS, 1, SH, grD);
+  for (let i = 0; i < 4; i++) { const sw = PW + 2 + i * 6; R(c, cx - (sw >> 1), yG + i, sw, 1, i % 2 ? shade(stp, 0.72) : shade(stp, 0.9)); }
+  /* 楼前的蓝杉 */
   const sp = tint('#24342f', tod), spL = tint('#3a4c44', tod);
-  for (const [a, b] of [[bx0 + WW + 3, px0 - 3], [px1 + 4, bx1 - WW - 2]]) for (let x = a; x < b; x += 5 + Math.floor(r() * 3)) spruce(c, x, yG - 1, 4 + Math.floor(r() * 4), sp, spL);
+  for (const [a, b] of [[bx0 + 3, px0 - 4], [px1 + 5, bx1 - 2]]) for (let x = a; x < b; x += 5 + Math.floor(r() * 4)) spruce(c, x, yG - 1, Math.round((6 + Math.floor(r() * 5)) * Math.max(0.8, k)), sp, spL);
 
   /* 烟熏火燎（失败结局） */
   if (o.smoke) {
-    const br = rng(seed + 9);
-    for (let i = 0; i < 50; i++) {
-      const f = Math.floor(br() * br() * 15), xx = tx0 + pw + 1 + 3 * Math.floor(br() * ((TW - 2 * pw - 2) / 3)), y = yTw0 + f * 3;
+    const br = rng(seed + 9), cols = Math.floor((TW - CR * 2) / 3);
+    for (let i = 0; i < 70; i++) {
+      const f = Math.floor(br() * br() * nF), xx = tx0 + CR + 3 * Math.floor(br() * cols), y = yF0 + f * 3;
       R(c, xx, y, 2, 2, '#050506');
       if (br() < 0.3) L.burn.push({ x: xx, y, ph: br() * 6 });
       for (let j = 1; j <= 2 + Math.floor(br() * 4); j++) if (bayer(xx, y - j) < 0.8 - j * 0.12) R(c, xx, y - j, 2, 1, '#0a0a0c');
     }
     const c0 = tod === 'night' ? '#2c2c33' : '#262628', c1 = tod === 'night' ? '#3c3c44' : '#383636';
     L.smoke = [
-      { x: tx0 + Math.round(TW * 0.3), y: yTw0 + 8, sp: 0.07, hgt: yTw0 + 34, drift: 50 * k, rad: 15 * k + 3, n: 22, c0, c1 },
-      { x: tx0 + Math.round(TW * 0.68), y: yTw0 + 20, sp: 0.06, hgt: yTw0 + 44, drift: 60 * k, rad: 17 * k + 3, n: 22, c0, c1 },
-      { x: tx0 + Math.round(TW * 0.5), y: yTw0 + 2, sp: 0.08, hgt: yTw0 + 28, drift: 40 * k, rad: 11 * k + 3, n: 16, c0, c1 },
+      { x: tx0 + Math.round(TW * 0.3), y: yF0 + 6, sp: 0.07, hgt: yF0 + 30, drift: 50 * k, rad: 15 * k + 3, n: 22, c0, c1 },
+      { x: tx0 + Math.round(TW * 0.68), y: yF0 + 14, sp: 0.06, hgt: yF0 + 38, drift: 60 * k, rad: 17 * k + 3, n: 22, c0, c1 },
+      { x: tx0 + Math.round(TW * 0.5), y: yF0 + 2, sp: 0.08, hgt: yF0 + 24, drift: 40 * k, rad: 11 * k + 3, n: 16, c0, c1 },
     ];
-    glow(c, cx, yTw0 + 14, TW * 0.6, 22, '#c05020', 0.06);
+    glow(c, cx, yF0 + 12, TW * 0.5, 18, '#c05020', 0.06);
   }
-  return { cx, bx0, bx1, tx0, tx1, px0, px1, yP, yT, WW, TW, PW, k };
+  return { cx, bx0, bx1, tx0, tx1, px0, px1, yP, yS, yT, WW, TW, PW, k };
 }
 
 /* ---------------- 人群 ---------------- */
@@ -359,7 +393,7 @@ function band(c, x0, x1, y, dens, sc, seed, tod, o, L) {
     if (o.flags && fv < o.flags) {
       const ph = Math.round(6 * sc) + 2, fw = Math.max(4, Math.round(5 * sc)), fh = Math.max(3, Math.round(3.4 * sc));
       R(c, x + 1, yy - hh - ph, 1, ph + 2, fp.pole);
-      L.flags.push({ x: x + 2, y: yy - hh - ph, k: r() < 0.88 ? 'tri' : 'rsfsr', w: fw, h: fh, ph: r() * 6 });
+      L.flags.push({ x: x + 2, y: yy - hh - ph, k: (r(), 'tri'), w: fw, h: fh, ph: r() * 6 }); // 人群举的都是三色旗
     } else if (o.umb && uv < o.umb) {
       const uc = pick(r, fp.umb), uy = yy - hh - 1, uw = Math.max(3, Math.round(3.4 * sc));
       R(c, x - uw + 1, uy, uw * 2 + 1, 1, uc); R(c, x - uw + 2, uy - 1, uw * 2 - 1, 1, uc); R(c, x - uw + 4, uy - 2, Math.max(1, uw * 2 - 5), 1, uc);
@@ -431,7 +465,7 @@ function crowdBig(c, x0, x1, y, n, h0, h1, seed, tod, o, L) {
     if (f.arm === 'flag' && g.hand) {
       const ph = Math.round(it.hh * 0.55), fw = Math.max(5, Math.round(it.hh * 0.42)), fh = Math.max(3, Math.round(it.hh * 0.28));
       R(c, g.hand.x, g.hand.y - ph, 1, ph + Math.round(it.hh * 0.3), fp.pole);
-      L.flags.push({ x: g.hand.x + 1, y: g.hand.y - ph, k: o.tri || r() < 0.88 ? 'tri' : 'rsfsr', w: fw, h: fh, ph: r() * 6 });
+      L.flags.push({ x: g.hand.x + 1, y: g.hand.y - ph, k: (o.tri || r(), 'tri'), w: fw, h: fh, ph: r() * 6 });
     } else if (o.umb && r() < o.umb) {
       const uc = pick(r, fp.umb), uw = Math.max(3, Math.round(it.hh * 0.3)), uy = g.top - 2, ux = Math.round(it.x);
       R(c, ux - uw, uy, uw * 2 + 1, 1, uc); R(c, ux - uw + 1, uy - 1, uw * 2 - 1, 1, uc); R(c, ux - uw + 3, uy - 2, Math.max(1, uw * 2 - 5), 1, uc); R(c, ux, uy + 1, 1, 2, uc);
@@ -648,10 +682,18 @@ const WH = {
     L.yH = yG; L.yG = yG;
     drawSky(c, w, yG + 1, tod, 7, { overcast: wet || o.smoke, clouds: wet ? 8 : 5 });
     const sky0 = o.search && (tod === 'night' || tod === 'dusk') ? c.getImageData(0, 0, w, yG) : null; // 探照灯只在天黑以后亮
-    skyline(c, w, yG, tod, 21, { hiX: Math.round(w * (narrow ? 0.13 : 0.1)), hiS: narrow ? 0.6 : 0.76, cmX: Math.round(w * (narrow ? 0.93 : 0.95)), cmS: narrow ? 0.55 : 0.7, lit: o.smoke ? 0.4 : 1 });
+    // 远景照 1991 年 8 月 19 日从乌克兰饭店拍的照片：白宫右边紧挨着经互会大楼（离得近，看上去和白宫差不多高）；左边没有高楼——乌克兰饭店在河对岸、观者身后
+    skyline(c, w, yG, tod, 21, { cmX: Math.round(w * (narrow ? 0.99 : 0.965)), cmS: narrow ? 0.95 : 1.25, lit: o.smoke ? 0.4 : 1 });
     ground(c, w, h, yG, tod, wet);
     const G = drawWH(c, cx, yG, BW, tod, o, L, 11);
     if (narrow && L.pole) { L.pole.w = 8; L.pole.h = 5; }
+    if (o.balloon) {
+      // 阻塞气球：8 月 20 日白宫上空拴着一只气球，下面挂着三色旗，防直升机机降（ABC、美联社当天的录像里都有）
+      const bx = Math.round(G.tx1 + (G.bx1 - G.tx1) * 0.45), by = Math.max(9, G.yT - 16), bc = tint('#c4c6c8', tod), bd = tint('#8e9296', tod);
+      line(c, bx, by + 3, Math.round(G.tx1 - 6), G.yT, tint('#6a6c70', tod));
+      fillEllipse(c, bx, by, 5, 2, bc); R(c, bx - 4, by + 1, 9, 1, bd); R(c, bx + 4, by - 2, 2, 1, bc); R(c, bx + 4, by + 2, 2, 1, bd); P(c, bx - 5, by, bc);
+      L.flags.push({ x: bx - 2, y: by + 5, k: 'tri', w: 5, h: 3, ph: 2.2 }); R(c, bx - 3, by + 3, 1, 6, tint('#6a6c70', tod));
+    }
     L.fdim = FDIM[tod]; L.pdim = Math.min(1, FDIM[tod] + 0.2);
     const lv = clamp(o.crowd | 0, 0, 4), nt = clamp(o.tanks | 0, 0, 3);
     // 空场时：前景是莫斯科河与花岗岩护墙
@@ -735,7 +777,7 @@ const TITLE = {
     // 地平线上方的暖色雾光（篝火、城市）
     glow(c, cx + BW * 0.1, yG, BW * 0.8, 30, '#a05030', 0.045);
     const sky0 = c.getImageData(0, 0, w, yG);
-    skyline(c, w, yG, tod, 33, { hiX: Math.round(w * 0.12), hiS: narrow ? 0.42 : 0.52, cmX: Math.round(w * 0.985), cmS: 0.6, lit: 0.8 });
+    skyline(c, w, yG, tod, 33, { cmX: Math.round(w * 1.0), cmS: narrow ? 0.9 : 1.15, lit: 0.8 });
     ground(c, w, h, yG, tod, true);
     const G = drawWH(c, cx, yG, BW, tod, { pLit: 0.45 }, L, 5);
     L.top = topMask(c, sky0, w, yG);
@@ -750,116 +792,113 @@ const TITLE = {
     ];
     reflect(c, w, yG, Math.min(30, h - yG - 5), 0.28);
     L.rain = Math.round(w * h / 520); L.rainCol = 'rgba(150,168,205,0.26)';
-    const FI = narrow ? [[0.66, 24, 5], [0.93, 33, 4]] : [[0.47, 27, 5], [0.79, 23, 6], [0.965, 36, 5]];
+    const FI = narrow ? [[0.66, 24, 5], [0.93, 33, 4]] : [[0.36, 24, 5], [0.82, 22, 6], [0.965, 38, 5]];
     for (const f of FI) { const F = { x: Math.round(w * f[0]), y: yG + f[1], sz: f[2] }; L.fires.push(F); fireBase(c, F, tod); }
     const holes = L.fires.map(f => ({ x: f.x, y: f.y, r: f.sz * 1.8 }));
     const bo = { flags: 0.025, umb: 0.2, holes, lights: L.fires };
-    const ts = narrow ? 0.5 : 0.8, tx = Math.round(w * (narrow ? 0.3 : 0.2)), ty = h - 2;
-    const tEnd = Math.round(tx + 46 * ts + 6);
+    // 大坦克：宽画面里放在中间偏右、炮口朝左——左下角是标题菜单，原来坦克和车上的人全被菜单和暗角盖住了
+    const ts = narrow ? 0.5 : 0.8, tdir = narrow ? 1 : -1, tx = Math.round(w * (narrow ? 0.3 : 0.6)), ty = h - 2;
+    const tL = Math.round(tx - 46 * ts - 4), tR = Math.round(tx + 46 * ts + 4), tDeck = ty - Math.round(22 * ts);
     const xl = Math.round(w * (narrow ? 0.05 : 0.3));
     const ops = [];
     [[3, 0.75, 0.8], [7, 0.75, 0.85], [11, 0.7, 0.9], [20, 0.65, 0.95], [25, 0.6, 1.0], [31, 0.6, 1.05], [38, 0.55, 1.12], [46, 0.5, 1.2], [55, 0.45, 1.3]].forEach((b, i) => {
-      const yy = yG + b[0], x0 = i < 4 ? xl - 20 + i * 2 : tEnd + (i - 4) * 4;
-      ops.push({ y: yy, f: () => band(c, x0, w + 2, yy, b[1], b[2], 500 + i, tod, bo, L) });
+      const yy = yG + b[0], x0 = narrow ? (i < 4 ? xl - 20 + i * 2 : tR + (i - 4) * 4) : xl - 20 + Math.min(i, 4) * 2;
+      // 站在坦克车体前后那几排：绕开坦克（更靠后的几排从车后面露出头来）
+      const segs = !narrow && yy > tDeck - 4 ? [[x0, tL - (i - 5) * 3], [tR + (i - 5) * 3, w + 2]] : [[x0, w + 2]];
+      segs.forEach((sg, j) => { if (sg[1] - sg[0] > 6) ops.push({ y: yy, f: () => band(c, sg[0], sg[1], yy, b[1], b[2], 500 + i + j * 40, tod, bo, L) }); });
       if (!narrow && i < 4) ops.push({ y: yy, f: () => band(c, -2, xl - 10, yy, 0.16, b[2], 600 + i, tod, bo, L) });
     });
     const yB = yG + 16;
     ops.push({ y: yB, f: () => barricade(c, narrow ? 0 : Math.round(w * 0.26), w, yB, narrow ? 0.75 : 0.9, tod, 47, { gap: [G.cx - (G.PW >> 1) + 3, G.cx + (G.PW >> 1) - 3], buses: narrow ? [] : [[Math.round(w * 0.33), 34], [Math.round(G.bx1 - 30), 30]], flagsAt: [Math.round(G.bx0 + 18), Math.round(G.bx1 - 6)], L }) });
     [G.px0 - 10, G.px1 + 10].forEach(x => ops.push({ y: yG + 9, f: () => lamp(c, x, yG + 9, 13, tod) }));
-    // 左下大坦克（暗，篝火的暖色轮廓光）
+    // 大坦克（暗，篝火的暖色轮廓光），车上坐着、站着守夜的人
     ops.push({ y: h + 50, f: () => {
       const rim = '#6a4c34';
-      const T = tankBig(c, tx, ty, 1, ts, tod, { dim: 1.35, rim });
+      const T = tankBig(c, tx, ty, tdir, ts, tod, { dim: 1.35, rim });
       L.flags.push({ x: T.ax + 1, y: T.ay, k: 'tri', w: Math.round(13 * ts), h: Math.round(9 * ts), ph: 0.5 });
       const fp = folkPal(tod), sil = shade(fp.cloth[1], 0.9), hd = shade(fp.hair[0], 0.9), sk = shade(fp.skin[3], 0.8), rimP = '#5a4030';
       const H0 = Math.round(22 * ts);
-      figure(c, T.rear[0] + Math.round(5 * ts), T.deckY - Math.round(5 * ts), H0, { coat: sil, legs: shade(sil, 0.8), skin: sk, hair: hd, sit: -1, back: true, rim: rimP });
-      figure(c, T.rear[0] + Math.round(15 * ts), T.deckY - Math.round(5 * ts), H0, { coat: shade(fp.cloth[2], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, sit: 1, back: false, rim: rimP });
-      const uc = fp.umb[0], ux = T.rear[0] + Math.round(15 * ts), uy = T.deckY - Math.round(5 * ts) - H0 - 2, uw = Math.round(8 * ts);
+      const at = (rg, off) => (tdir > 0 ? rg[0] + Math.round(off * ts) : rg[1] - Math.round(off * ts)); // 从车尾一侧量起，坦克掉头时跟着镜像
+      figure(c, at(T.rear, 5), T.deckY - Math.round(5 * ts), H0, { coat: sil, legs: shade(sil, 0.8), skin: sk, hair: hd, sit: -tdir, back: true, rim: rimP });
+      figure(c, at(T.rear, 15), T.deckY - Math.round(5 * ts), H0, { coat: shade(fp.cloth[2], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, sit: tdir, back: false, rim: rimP });
+      const uc = fp.umb[0], ux = at(T.rear, 15), uy = T.deckY - Math.round(5 * ts) - H0 - 2, uw = Math.round(8 * ts);
       R(c, ux - uw, uy, uw * 2 + 1, 1, uc); R(c, ux - uw + 1, uy - 1, uw * 2 - 1, 1, uc); R(c, ux - uw + 3, uy - 2, uw * 2 - 5, 1, uc); R(c, ux, uy + 1, 1, 4, uc);
-      figure(c, T.tur[0] + Math.round(8 * ts), T.turY, Math.round(24 * ts), { coat: shade(fp.cloth[0], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, arm: 'up', side: 1, back: false, rim: rimP });
-      figure(c, T.tur[1] - Math.round(2 * ts), T.turY + 1, H0, { coat: shade(fp.cloth[4], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, sit: 1, back: false, rim: rimP });
-      figure(c, T.front[0] + Math.round(4 * ts), T.deckY, Math.round(22 * ts), { coat: shade(fp.cloth[5], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, sit: 1, rim: rimP });
+      figure(c, at(T.tur, 8), T.turY, Math.round(24 * ts), { coat: shade(fp.cloth[0], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, arm: 'up', side: tdir, back: false, rim: rimP });
+      figure(c, at(T.tur, 19), T.turY + 1, H0, { coat: shade(fp.cloth[4], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, sit: tdir, back: false, rim: rimP });
+      figure(c, at(T.front, 4), T.deckY, Math.round(22 * ts), { coat: shade(fp.cloth[5], 0.8), legs: shade(sil, 0.8), skin: sk, hair: hd, sit: tdir, rim: rimP });
     } });
     ops.sort((a, b) => a.y - b.y).forEach(op => op.f());
   },
   anim(c, w, h, t, o) { const L = getLay(TITLE, w, h, o); if (L) animCommon(c, w, h, t, o, L); },
 };
 
-/* ---------------- 场景：tank（近景白宫 + 110 号坦克） ---------------- */
-function bigWindow(c, x, y, ww, wh, p, lit) {
-  R(c, x - 1, y - 1, ww + 2, wh + 2, p.dk);
-  R(c, x, y, ww, wh, lit || p.win); R(c, x, y, ww, 1, lit ? shade(lit, 1.08) : p.win2); P(c, x, y + 1, lit ? lit : p.win2);
-  R(c, x + (ww >> 1), y, 1, wh, p.mull); R(c, x, y + Math.round(wh * 0.35), ww, 1, p.mull);
-  R(c, x - 1, y + wh + 1, ww + 2, 1, p.lt);
-}
+/* ---------------- 场景：tank（近景白宫 + 110 号坦克） ----------------
+   背景照 1991 年 8 月 19 日叶利钦登上坦克的那几张照片：人群里往上看，
+   上面是塔楼（密排的窗、两端圆角、顶上的竖肋和小钟楼），下面是裙楼的檐口、圆形的金色徽章和通高的深色长窗。 */
 function whClose(c, w, h, yGb, tod, z, L) {
   const p = PAL[tod], S = SKY[tod], r = rng(77), cx = Math.round(w / 2);
-  const yPc = yGb - Math.round(66 * z);
+  const Z = v => Math.max(1, Math.round(v * z));
   const pl = p.pLit * 0.8, litc = () => pick(r, LIT);
-  drawSky(c, w, yPc + 2, tod, 9, { clouds: 0 });
+  const yPc = yGb - Z(46);                                  // 裙楼檐口
+  drawSky(c, w, yPc + 2, tod, 9, { clouds: 2 });
   const G = GROUND[tod];
   grad(c, 0, yGb, w, h - yGb, [mix(G, S[S.length - 1], 0.2), G, shade(G, 0.8)]);
-  // 塔楼下部
-  let TW = Math.round(196 * z); TW += TW & 1;
-  const t0 = cx - TW / 2, t1 = t0 + TW, sd = Math.round(8 * z), cp = Math.round(10 * z);
-  const fp = Math.max(5, Math.round(8 * z)), gh = Math.max(3, Math.round(5 * z)), mp = Math.max(4, Math.round(6 * z)), band0 = Math.round(5 * z);
-  R(c, t0, 0, TW, yPc, p.mull); R(c, t1, 0, sd, yPc, p.side);
-  for (let y = yPc - band0 - fp; y > -fp; y -= fp) {
-    R(c, t0, y, TW, fp - gh, p.wall); R(c, t1, y, sd, fp - gh, shade(p.side, 1.12));
-    for (let x = t0 + cp + 1; x + mp - 1 <= t1 - cp; x += mp) { const lit = r() < pl ? litc() : null; R(c, x, y + fp - gh, mp - 1, gh, lit || p.win); R(c, x, y + fp - gh, mp - 1, 1, lit || p.win2); }
-    R(c, t1, y + fp - gh, sd, gh, shade(p.win, 0.85));
+  /* 塔楼：退在裙楼后面 */
+  let TW = Math.round(240 * z); TW += TW & 1;
+  const t0 = cx - TW / 2, t1 = t0 + TW, CR = Z(24), yT = Math.max(8, yPc - Z(52)), CH = Z(11);
+  const edge = x => { const dl = x - t0, dr = t1 - 1 - x; return dl < CR ? -(1 - dl / CR) : dr < CR ? 1 - dr / CR : 0; };
+  const lum = u => (u < 0 ? 1 - 0.16 * u * u : 1 - 0.45 * Math.pow(u, 1.5));
+  for (let x = Math.max(0, t0); x < Math.min(w, t1); x++) R(c, x, yT, 1, yPc - yT, shade(p.mull, lum(edge(x))));
+  const fp = Math.max(4, Z(6)), gh = Math.max(2, Z(4)), wp = Math.max(4, Z(6)), gw = wp - Math.max(1, Z(2));
+  for (let y = yT + CH; y < yPc; y += fp) {
+    for (let x = Math.max(0, t0); x < Math.min(w, t1); x++) R(c, x, y + gh, 1, fp - gh, shade(p.wall, lum(edge(x))));
+    for (let x = t0 + CR; x + gw <= t1 - CR; x += wp) { const lit = r() < pl ? litc() : null; R(c, x, y, gw, gh, lit || p.win); R(c, x, y, gw, 1, lit ? shade(lit, 1.08) : p.win2); }
+    for (const sd of [-1, 1]) for (let i = 2; i < CR; i += Math.max(3, wp - 2)) {                       // 圆角上的窗越来越窄
+      const x = sd < 0 ? t0 + i : t1 - 2 - i, u = edge(x), ww = Math.max(1, Math.round(gw * (1 - Math.abs(u) * 0.7)));
+      R(c, x, y, ww, gh, shade(p.win, 0.8 + 0.2 * lum(u)));
+    }
   }
-  R(c, t0, yPc - band0, TW, band0, p.wall);
-  R(c, t0, 0, cp, yPc, p.lt); R(c, t1 - cp, 0, cp, yPc, p.lt); R(c, t1 - cp, 0, 1, yPc, p.wall); R(c, t0 + cp - 1, 0, 1, yPc, p.dk);
-  // 裙楼
-  R(c, 0, yPc, w, yGb - yPc, p.wall);
-  const cz = Math.max(3, Math.round(6 * z)), dz = Math.max(1, Math.round(2 * z)), dp = Math.max(3, Math.round(4 * z));
-  R(c, 0, yPc, w, 2, p.lt); R(c, 0, yPc + 2, w, cz - 2, p.wall);
-  for (let x = 0; x < w; x += dp) R(c, x, yPc + 2, dz, dz, p.dk);
-  R(c, 0, yPc + cz, w, 1, p.dk);
-  const wp = Math.round(12 * z), ww = Math.round(7 * z), wh = Math.round(7 * z), fpP = Math.round(12 * z);
-  const x00 = cx - (ww >> 1) - Math.ceil(cx / wp) * wp;
-  for (let f = 0; f < 5; f++) {
-    const wy = yPc + cz + Math.round(4 * z) + f * fpP;
-    if (wy + wh > yGb - Math.round(5 * z)) break;
-    for (let x = x00; x < w; x += wp) bigWindow(c, x, wy, ww, wh, p, r() < pl ? litc() : null);
+  for (let x = Math.max(0, t0); x < Math.min(w, t1); x++) {                                             // 冠：密排竖肋
+    const f = lum(edge(x)), odd = Math.floor((x - t0) / Math.max(1, Z(1.5))) & 1;
+    R(c, x, yT + 2, 1, CH - 3, shade(odd ? p.lt : p.dk, f)); R(c, x, yT, 1, 2, shade(p.lt, f * 1.06)); R(c, x, yT + CH - 1, 1, 1, shade(p.dk, f));
   }
-  // 中央凸出部分 + 柱廊
-  let PWc = Math.round(236 * z); PWc += PWc & 1;
-  const q0 = cx - PWc / 2, q1 = q0 + PWc, qTop = yPc - Math.round(6 * z);
-  for (let x = q0; x < q1; x++) { const d = Math.abs(x + 0.5 - cx) / (PWc / 2); R(c, x, qTop, 1, yGb - qTop, mix(p.lt, p.dk, d * d * 0.5)); }
-  R(c, q0 - 1, qTop, PWc + 2, 2, shade(p.lt, 1.08)); R(c, q0, qTop + 3, PWc, 1, p.dk);
-  for (let f = 0; f < 2; f++) {
-    const wy = yPc + cz + Math.round(4 * z) + f * fpP;
-    for (let x = x00; x < w; x += wp) if (x - 2 > q0 && x + ww + 2 < q1) bigWindow(c, x, wy, ww, wh, p, r() < pl ? litc() : null);
+  // 小钟楼（上半截出画）
+  const cw = Z(22), ch = Math.min(yT - 1, Z(16)), q0 = cx - (cw >> 1);
+  R(c, q0, yT - ch, cw, ch, p.wall); R(c, q0, yT - ch, 2, ch, p.lt); R(c, q0 + cw - 3, yT - ch, 3, ch, p.side); R(c, q0 - 1, yT - 1, cw + 2, 1, p.dk);
+  if (ch >= 8) { fillEllipse(c, cx, yT - Math.round(ch * 0.5), Z(4), Z(4), tint('#c8a84a', tod)); fillEllipse(c, cx, yT - Math.round(ch * 0.5), Math.max(1, Z(2.6)), Math.max(1, Z(2.6)), tint('#e8dcae', tod)); P(c, cx, yT - Math.round(ch * 0.5), '#2a2420'); P(c, cx, yT - Math.round(ch * 0.5) - 1, '#2a2420'); }
+  /* 裙楼：檐口、女儿墙上的金色圆徽、通高的长窗 */
+  const cz = Z(4), at = Z(11);
+  R(c, 0, yPc, w, yGb - yPc, p.lt);
+  R(c, 0, yPc, w, 1, shade(p.lt, 1.1)); R(c, 0, yPc + cz - 1, w, 1, p.dk);
+  for (let x = 1; x < w; x += Math.max(2, Z(3))) R(c, x, yPc + 1, Math.max(1, Z(1.4)), Math.max(1, cz - 2), p.wall);  // 檐口下的齿
+  const pier = Z(6), glass = Z(11), pitch = pier + glass, gy0 = yPc + cz + at, gy1 = yGb - Z(3);
+  const x00 = cx - (pier >> 1) - Math.ceil(cx / pitch) * pitch;
+  R(c, 0, gy0 - 1, w, 1, p.wall);
+  const frame = tint('#6a5236', tod);
+  for (let x = x00, b = 0; x < w; x += pitch, b++) {
+    const gx = x + pier;
+    R(c, gx, gy0, glass, gy1 - gy0, p.win); R(c, gx, gy0, glass, 1, p.win2);
+    for (let y = gy0 + Z(6); y < gy1 - 1; y += Z(6)) {                                                   // 一层层的楼板、窗棂
+      if (r() < pl) { const lc = litc(); R(c, gx, y - Z(5), glass, Z(5), lc); }
+      R(c, gx, y, glass, 1, frame);
+    }
+    R(c, gx + (glass >> 1), gy0, 1, gy1 - gy0, frame); R(c, gx, gy0, 1, gy1 - gy0, shade(p.win2, 1.2));
+    R(c, x, gy0, pier, gy1 - gy0, p.lt); R(c, x + pier - 1, gy0, 1, gy1 - gy0, p.wall); R(c, x, gy0, 1, gy1 - gy0, shade(p.lt, 1.06));
+    if (b % 3 === 1) {                                                                                   // 圆徽
+      const ex = x + (pier >> 1), ey = yPc + cz + (at >> 1), er = Math.max(2, Z(3.4));
+      fillEllipse(c, ex, ey, er, er, tint('#a8842e', tod)); fillEllipse(c, ex, ey, Math.max(1, er - 1), Math.max(1, er - 1), tint('#d8b44e', tod)); P(c, ex, ey, tint('#8a2a22', tod));
+    }
   }
-  const yE = yPc + cz + Math.round(4 * z) + 2 * fpP, eh = Math.max(3, Math.round(5 * z));
-  R(c, q0, yE, PWc, eh, shade(p.lt, 1.05)); R(c, q0, yE + eh, PWc, 1, p.dk); R(c, q0, yE + 1, PWc, 1, shade(p.lt, 0.92));
-  const colT = yE + eh + 1, colB = yGb - Math.round(3 * z), colH = colB - colT;
-  const inter = { day: '#26282c', dawn: '#2a2026', dusk: '#3e2a1e', night: '#4a321a' }[tod];
-  R(c, q0 + 1, colT, PWc - 2, colH, inter);
-  const cw = Math.max(3, Math.round(6 * z)), cpp = Math.max(6, Math.round(13 * z));
-  // 门（玻璃门）
-  for (let x = q0 + Math.round(cpp * 0.5); x < q1 - cpp; x += cpp * 2) {
-    const dw = cpp - cw - 2, dh = Math.round(colH * 0.62);
-    R(c, x + cw + 1, colB - dh, dw, dh, shade(inter, 1.6)); R(c, x + cw + 1 + (dw >> 1), colB - dh, 1, dh, shade(inter, 0.8));
-    R(c, x + cw + 1, colB - dh, dw, 1, shade(inter, 2.2));
-  }
-  for (let x = q0 + 2; x + cw <= q1 - 2; x += cpp) {
-    const d = Math.abs(x + cw / 2 - cx) / (PWc / 2), cc = mix(p.lt, p.dk, d * d * 0.45);
-    R(c, x, colT, cw, colH, cc); R(c, x + cw - 1, colT, 1, colH, shade(cc, 0.82)); R(c, x + 1, colT, 1, colH, shade(cc, 1.05));
-    if (cw >= 5) R(c, x + (cw >> 1), colT + 2, 1, colH - 4, shade(cc, 0.9));
-    R(c, x - 1, colT, cw + 2, Math.max(1, Math.round(2 * z)), shade(cc, 1.06)); R(c, x - 1, colB - Math.max(1, Math.round(2 * z)), cw + 2, Math.max(1, Math.round(2 * z)), shade(cc, 0.9));
-  }
-  // 台阶
-  const sh = Math.max(1, Math.round(2 * z));
-  for (let i = 0, y = colB; y < yGb + Math.round(8 * z); i++, y += sh) R(c, 0, y, w, sh, i % 2 ? shade(p.plinth, 0.95) : shade(p.lt, 0.78));
-  // 两侧蓝杉
+  R(c, 0, gy1, w, yGb - gy1, p.wall); R(c, 0, gy1, w, 1, p.dk);
+  /* 台阶 */
+  const sh = Math.max(1, Z(2));
+  for (let i = 0, y = yGb; y < yGb + Z(8); i++, y += sh) R(c, 0, y, w, sh, i % 2 ? shade(p.plinth, 0.95) : shade(p.lt, 0.78));
+  /* 左边楼前的树、右边的路灯 */
   const spc = tint('#24342f', tod), spl = tint('#3a4c44', tod);
-  if (q0 > 6) { spruce(c, Math.round(q0 / 2), yGb - Math.round(2 * z), Math.round(26 * z), spc, spl); }
-  if (q1 < w - 6) { spruce(c, Math.round((q1 + w) / 2), yGb - Math.round(2 * z), Math.round(26 * z), spc, spl); }
-  return { yStep: yGb + Math.round(8 * z) };
+  [[0.05, 30], [0.16, 24], [0.93, 22]].forEach(([fx, hh]) => spruce(c, Math.round(w * fx), yGb + Z(4), Z(hh), spc, spl));
+  const lx = Math.round(w * 0.86), ly = yGb + Z(6), lh = Z(70), pc = tint('#5a5a58', tod);
+  R(c, lx, ly - lh, 1, lh, pc); line(c, lx, ly - lh, lx - Z(9), ly - lh - Z(3), pc); R(c, lx - Z(12), ly - lh - Z(3), Z(4), Math.max(1, Z(1.4)), tod === 'night' || tod === 'dusk' ? '#f8d890' : tint('#8a8a86', tod));
+  return { yStep: yGb + Z(8) };
 }
 function crewman(c, T, s, tod) {
   const hx = T.hatch, ty = T.turY;
@@ -889,9 +928,9 @@ const TANK = {
       figure(c, T.front[0] - Math.round(5 * s), T.deckY - Math.round(1 * s), Math.round(25 * s), { coat: tint('#34363a', tod), legs: tint('#2a2b30', tod), skin: tint('#b8907a', tod), hair: tint('#3a3028', tod), shirt: tint('#d8d8d4', tod), tie: tint('#2a2a3a', tod) });
       // 讲话人：白发、深色西装、手持文稿
       const sx = Math.round((T.front[0] + T.front[1]) / 2) + Math.round(2 * s);
-      figure(c, sx, T.deckY, Math.round(27 * s), { coat: tint('#2a2c34', tod), legs: tint('#25272e', tod), skin: tint('#c8a088', tod), hair: tint('#e6e4de', tod), shirt: tint('#eeeeea', tod), tie: tint('#7a2a2a', tod), arm: 'paper' });
+      figure(c, sx, T.deckY, Math.round(27 * s), { coat: tint('#5e4c40', tod), legs: tint('#544438', tod), skin: tint('#c8a088', tod), hair: tint('#e6e4de', tod), shirt: tint('#eeeeea', tod), tie: tint('#4a3a44', tod), arm: 'paper' });
       // 保镖（右，前装甲上）
-      figure(c, T.front[1] + Math.round(12 * s), T.deckY + Math.round(5 * s), Math.round(25 * s), { coat: tint('#3c3a36', tod), legs: tint('#2a2a2e', tod), skin: tint('#b08a70', tod), hair: tint('#2a2420', tod), shirt: tint('#d0d0cc', tod) });
+      figure(c, T.front[1] + Math.round(12 * s), T.deckY + Math.round(5 * s), Math.round(25 * s), { coat: tint('#8a8e94', tod), legs: tint('#7c8086', tod), skin: tint('#b08a70', tod), hair: tint('#5a4a3c', tod), shirt: tint('#e4e4e0', tod), tie: tint('#3a5aa8', tod) });
       crowdBig(c, -6, T.x0 - 2, yb - Math.round(2 * zt), Math.round(8 * zt + 2), 17 * zt, 21 * zt, 903, tod, cb, L);
       crowdBig(c, T.x1 + Math.round(30 * s), w + 6, yb - Math.round(2 * zt), Math.round(8 * zt + 2), 17 * zt, 21 * zt, 904, tod, cb, L);
       crowdBig(c, -6, w + 6, h + Math.round(3 * zt), Math.round(16 * zt + 4), 16 * zt, 22 * zt, 905, tod, { flags: 0.08, up: 0.12, back: 0.85 }, L);

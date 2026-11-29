@@ -35,10 +35,11 @@ C.sovietReady = s => !!(s.dec.gSoviet && s.f.lukyanov && s.f.soyuz && !s.f.assau
 
 /* ---------- 难度 ----------
    所有参数都按“对玩家有利”的方向定义，两个阵营通用：
-   orders 每回合指令；ai 对手每回合多/少行动几次；luck 强攻时运气偏向玩家的点数（±35 的骰子上加减）；
+   orders 每回合指令；ai 对手每回合多/少行动几次（可以是小数：-0.5 = 隔一回合少一次）；
+   luck 强攻时运气偏向玩家的点数（±35 的骰子上加减）；
    drift 委员会决心每回合朝对玩家有利的方向漂移多少；start 开局局势偏向玩家的程度。 */
 C.DIFFS = {
-  easy:   { n: '简单', d: '对手更消极，运气站在你这边。', orders: 3, ai: -1, luck: 7, drift: 1.0, start: 1 },
+  easy:   { n: '简单', d: '对手更消极，运气站在你这边。', orders: 3, ai: -0.5, luck: 7, drift: 1.0, start: 1 },
   normal: { n: '普通', d: '本来的平衡。', orders: 3, ai: 0, luck: 0, drift: 0, start: 0 },
   hard:   { n: '困难', d: '对手更强硬，运气不站在你这边。', orders: 3, ai: 0, luck: -10, drift: -1.0, start: -1 },
 };
@@ -165,6 +166,7 @@ C.actStatus = function (s, l, a) {
 C.prob = (s, a) => clamp(a.chance(s), 0.05, 0.95);
 C.runAct = function (s, a, key, label) {
   s.orders -= 1;
+  s.acted = true;
   if (a.once) s.used[key] = true;
   s.cd[key] = s.turn + 1 + (a.cd || 0);
   let r;
@@ -193,6 +195,21 @@ C.doDecree = function (s, d) {
   return C.runAct(s, d, 'dec.' + d.id, '签署' + d.n);
 };
 
+/* ---------- 收场（白宫一方） ----------
+   8月20日夜里起，委员会的决心一旦归零，对局不立即结束：凌晨三点什么也不会发生，
+   然后是撤军、非常会议、飞往福罗斯——历史上的收场一步步走完。
+   这几个回合里委员会不再行动，白宫也不会再输；到 21 日傍晚还没有结束，就直接算瓦解。 */
+C.FINALE_FROM = 13; // 新回合的序号：13 = 8月21日 00:00
+C.FINALE_TO = 16;   // 16 = 8月21日 12:00（非常会议、飞往福罗斯）
+C.finale = s => !!(s && s.f && s.f.finale);
+
+/* ---------- 乌拉尔的备用政府算不算数 ----------
+   指挥所要提前启用（接通各州的线路需要时间），外省也得还认俄罗斯政府。 */
+C.URAL_AGE = 3;  // 启用之后至少过了几个回合
+C.URAL_LEG = 35; // 白宫失守时的合法性
+C.reserveAge = s => (s.f.reserve && s.cd && s.cd['ural.bunker'] != null ? s.turn - (s.cd['ural.bunker'] - 1) : -1);
+C.uralReady = s => !!s.f.reserve && C.reserveAge(s) >= C.URAL_AGE && s.leg >= C.URAL_LEG;
+
 /* ---------- 力量对比 ---------- */
 C.atk = function (s) {
   // 街垒越坚固，执行者越清楚会死多少人
@@ -207,6 +224,7 @@ C.dfn = function (s) {
   return Math.round(s.def * 0.3 + Math.min(s.crowd, 150000) / 6000 + s.tanks * 0.6 + (s.f.kobets ? 8 : 0));
 };
 C.REFUSE = 20;
+C.IDLE_RES = 3; // 委员会一方整个回合不下指令：决心 -3
 /* 假如 eff 生效之后的局面（不改动 s）；atkAfter：那时的进攻力量 */
 C.after = (s, eff) => { const c = JSON.parse(JSON.stringify(s)); C.apply(c, eff); return c; };
 C.atkAfter = (s, eff) => C.atk(C.after(s, eff));
@@ -217,6 +235,7 @@ C.defLuck = s => C.dif(s).luck * (C.isGK(s) ? -1 : 1);
 C.startTurn = function (s) {
   s.prev = { leg: s.leg, crowd: s.crowd, def: s.def, tanks: s.tanks, voice: s.voice, army: s.army, res: s.res, storm: s.storm };
   s.orders = C.dif(s).orders;
+  s.acted = false;
   s.needStart = false;
   delete s.f.noThunder; delete s.f.goThunder;
   const q = [];
@@ -227,7 +246,7 @@ C.startTurn = function (s) {
     s.thForced = !!s.pendingAssault; s.assaultDone = true; s.pendingAssault = false;
     q.push('th_pending');
   }
-  if (s.turn >= 2 && s.turn < D.TURNS.length && q.length < 3 && C.rand() < 0.5) {
+  if (s.turn >= 2 && s.turn < D.TURNS.length && q.length < 3 && !s.f.finale && C.rand() < 0.5) {
     const pool = C.events(s).filter(e => e.rnd && !s.seen[e.id] && (!e.cond || e.cond(s)));
     let tot = pool.reduce((a, e) => a + (e.w || 1), 0), r = C.rand() * tot;
     for (const e of pool) { r -= e.w || 1; if (r <= 0) { q.push(e.id); break; } }
@@ -280,7 +299,8 @@ C.thunder = function (s) {
   const a = C.atk(s), d = C.dfn(s), roll = d + C.defLuck(s) + Math.floor(C.rand() * 71) - 35; // 巷战的运气：±35，难度会让它偏向玩家
   s.th = { a, d };
   // 委员会一方可以在 03:00 亲自决定：取消（noThunder）或不论准备如何都执行（goThunder）
-  const quiet = s.f.noThunder || (!forced && !s.f.goThunder && s.storm < 50);
+  // 白宫一方：委员会已经垮了（收场），凌晨三点也什么都不会发生
+  const quiet = s.f.noThunder || s.f.finale || (!forced && !s.f.goThunder && s.storm < 50);
   const id = quiet ? 'th_quiet' : a < C.REFUSE ? 'th_refused' : roll >= a ? 'th_repelled' : 'th_fallen';
   delete s.f.noThunder; delete s.f.goThunder;
   s.lastTh = id;
@@ -333,8 +353,11 @@ C.endTurn = function (s) {
 
   // 对手行动：玩家是白宫时由委员会行动，玩家是委员会时由白宫行动
   const gk = C.isGK(s);
+  const finale = !gk && !!s.f.finale; // 收场：委员会已经垮了
   const AI = gk ? GKS().ai : D.GK;
-  const n = Math.max(1, (gk ? (GKS().aiPerTurn ? GKS().aiPerTurn(s) : 2) : (s.res >= 50 ? 2 : 1)) + C.dif(s).ai);
+  // 难度修正可以是小数：-0.5 = 单数回合少行动一次
+  const adj = C.dif(s).ai, whole = Math.trunc(adj), part = adj !== whole && s.turn % 2 === 1 ? Math.sign(adj) : 0;
+  const n = finale ? 0 : Math.max(1, (gk ? (GKS().aiPerTurn ? GKS().aiPerTurn(s) : 2) : (s.res >= 50 ? 2 : 1)) + whole + part);
   for (let i = 0; i < n; i++) {
     const pool = AI.map(g => ({ g, w: g.w(s) })).filter(x => x.w > 0);
     if (!pool.length) break;
@@ -343,6 +366,12 @@ C.endTurn = function (s) {
     const m = pick.run(s);
     const ch = C.apply(s, m.eff);
     out.push({ t: m.t, c: 'bad', ch, ai: 1 });
+  }
+
+  // 委员会一方：一整个回合没有下达任何指令——议而不决，决心自己就在流失
+  if (gk && !s.acted && C.IDLE_RES) {
+    const ch = C.apply(s, { res: -C.IDLE_RES });
+    out.push({ t: '委员会这一回合没有作出任何决定。', c: 'bad', ch });
   }
 
   // 舆论
@@ -397,6 +426,7 @@ C.endTurn = function (s) {
   // 与福罗斯取得联系后，“总统病了”的说法不攻自破，强硬派的反扑也弱了
   if (s.res < 55 && s.turn < 13) dr += Math.min(8, (55 - s.res) * 0.3) * clamp(s.res / 30, 0.25, 1) * (s.f.gorbyContact ? 0.7 : 1);
   s.res += dr + C.dif(s).drift * (gk ? 1 : -1);
+  if (finale) s.res = 0; // 垮了就是垮了
 
   // 强攻准备（8月20日下午起，“雷霆”计划进入准备阶段）
   let ds = 1 + (s.res - 50) / 25 - s.army / 80 - s.def / 80;
@@ -404,19 +434,25 @@ C.endTurn = function (s) {
   if (L('mvd') > 20) ds -= 0.5;
   if (s.turn >= 9) ds += 9;
   if (night && s.crowd < 12000) ds += 4; // 夜里街垒后的人太少，对方就敢动手
+  if (finale) ds = -15;                  // 没有人再准备强攻了
   s.storm += ds;
   C.norm(s);
 
   // 判定
   const wasNight = night;
   s.turn += 1;
-  if (s.res <= 0 && !s.win) { s.win = 'collapse'; s.winTurn = s.turn; }
+  if (s.res <= 0 && !s.win) {
+    // 第二夜以后：不立即结束，走收场（见 C.finale）；这个分支里白宫不会再输
+    if (!gk && s.turn >= C.FINALE_FROM && s.turn <= C.FINALE_TO) {
+      if (!s.f.finale) { s.f.finale = true; out.push({ t: '克里姆林宫的电话一部接一部地没有人接了。委员会垮了——剩下的是收场，白宫不会再有危险。', c: 'good' }); }
+    } else { s.win = 'collapse'; s.winTurn = s.turn; }
+  }
   else if (s.leg <= 10) s.lose = 'lose_leg';
   else if (s.turn >= 5 && s.crowd < (s.turn >= 13 && !s.assaultDone ? 10000 : 6000)) s.lose = 'lose_crowd'; // 第二夜，强攻到来之前，守住街垒需要更多的人
-  if (!C.over(s) && s.sep >= C.SPLIT) { s.split = true; s.winTurn = s.turn; }
+  if (!C.over(s) && s.sep >= C.SPLIT && !s.f.finale) { s.split = true; s.winTurn = s.turn; }
   if (!C.over(s) && gk && s.hard >= C.JUNTA) { s.gkEnd = 'junta'; s.winTurn = s.turn; }
   if (!C.over(s)) {
-    if (s.storm >= 100 && wasNight && s.turn < 14 && !s.assaultDone) s.pendingAssault = true;
+    if (s.storm >= 100 && wasNight && s.turn < 14 && !s.assaultDone && !s.f.finale) s.pendingAssault = true;
     if (s.turn >= D.TURNS.length) {
       if (gk && C.sovietReady(s)) { s.gkEnd = 'soviet'; s.winTurn = s.turn; }
       else if (s.res <= 60) { s.win = 'held'; s.winTurn = s.turn; } else s.pendingAssault = true;
@@ -445,7 +481,7 @@ C.baseEndingId = function (s) {
     if (id !== 'lose' && s.hard >= C.JUNTA_WIN) return 'junta'; // 赢了，可是赢的不是你们
     return id;
   }
-  if (s.lose) return s.f.reserve && (s.lose === 'lose_storm' || s.lose === 'lose_crowd') && s.leg >= 25 ? 'ural' : s.lose;
+  if (s.lose) return C.uralReady(s) && (s.lose === 'lose_storm' || s.lose === 'lose_crowd') ? 'ural' : s.lose;
   if (s.f.treaty && !s.f.blood && !s.f.assaultBlood && s.sep < 40) return 'union';
   if (s.f.noblood && !s.f.assaultBlood) return 'noblood';
   return 'win';

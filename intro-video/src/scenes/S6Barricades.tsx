@@ -41,7 +41,8 @@ export const S6Barricades: React.FC = () => {
       {/* “数万名市民用无轨电车、钢筋和自己的身体，在白宫四周筑起街垒”：按旁白切四个镜头 */}
       <Sequence durationInFrames={trolley}>
         <ArchiveClip src="video/sm_crowd_wh.mp4" dur={trolley} sound={CLIP_SOUND} kb={{ scale: [1.06, 1.12] }} filter={tape} />
-        <Caption text="8月20日，白宫前" delay={l11} />
+        {/* 素材出处（Seventeen Moments 转载的苏联录像）只注明拍摄于 8 月 20—22 日，具体是哪一天定不下来 */}
+        <Caption text="8月20—22日，白宫前" delay={l11} />
       </Sequence>
       <Sequence from={trolley} durationInFrames={body - trolley}>
         <ArchiveClip src="video/sm_trolley_barricade.mp4" dur={body - trolley} sound={CLIP_SOUND} kb={{ scale: [1.06, 1.1] }} filter={tape} />
